@@ -44,7 +44,7 @@ class TermuxShell(private val context:Context) {
             val flags=PendingIntent.FLAG_ONE_SHOT or if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT",PendingIntent.getBroadcast(context,id,callback,flags))
         }
-        emit(ToolEvent(agent,"TERMUX COMMAND",command,"Dispatched to Termux · ~/kyrox-workspace"))
+        emit(ToolEvent(agent,"TERMUX COMMAND",command,"Dispatched to Termux · ~/storage/shared/KyroX"))
         try { context.startService(intent) }
         catch(e:SecurityException) {
             TermuxResultReceiver.remove(id)
