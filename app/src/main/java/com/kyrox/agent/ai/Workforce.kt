@@ -30,7 +30,7 @@ class Workforce(private val client:OpenRouterClient) {
   buildString { appendLine("## SUPERVISOR PLAN · $sharedModel\n$plan"); reports.forEach { appendLine("\n## ${it.role.uppercase()} · KEY SLOT ${it.keySlot} · SHARED MODEL\n${it.output}") }; appendLine("\n## SUPERVISOR FINAL REVIEW\n$review") }
  }
  private suspend fun runAgent(role:String,task:String,plan:String,key:String,model:String,tools:WorkspaceTools,emit:(ToolEvent)->Unit):String=withContext(Dispatchers.IO) {
-  val messages=mutableListOf(ChatMessage("system","""You are the $role specialist in KyroX Agent. You have REAL tools in an isolated app-private task workspace. Do not claim work unless you actually use tools.
+  val messages=mutableListOf(ChatMessage("system","""You are the $role specialist in KyroX Agent. You have REAL tools in the KyroX project workspace, which may be a user-granted Android folder. Do not claim work unless you actually use tools.
 For each action, respond with exactly one JSON object and no markdown:
 {"type":"tool_call","tool":"list_files","path":"."}
 {"type":"tool_call","tool":"read_file","path":"relative/path"}
