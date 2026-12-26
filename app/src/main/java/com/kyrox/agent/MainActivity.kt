@@ -19,7 +19,7 @@ import com.kyrox.agent.ai.Workforce
 import com.kyrox.agent.security.KeyVault
 import com.kyrox.agent.runtime.WorkspaceTools
 import com.kyrox.agent.runtime.ToolEvent
-import com.kyrox.agent.runtime.TermuxShell
+import com.kyrox.agent.runtime.ProotLinuxRuntime
 import com.kyrox.agent.runtime.SharedFolderStorage
 import java.io.File
 import kotlinx.coroutines.launch
@@ -54,7 +54,8 @@ class MainActivity : AppCompatActivity() {
   }
  }
  private fun sharedFolder():SharedFolderStorage? = prefs.getString("shared_folder_uri",null)?.let { runCatching { SharedFolderStorage(this,Uri.parse(it)) }.getOrNull() }
- private fun workspace()=WorkspaceTools(File(filesDir,"kyrox-workspace"),if(prefs.getBoolean("termux_enabled",false)) TermuxShell(this) else null,sharedFolder())
+ private fun linuxRuntime()=ProotLinuxRuntime(this)
+ private fun workspace()=WorkspaceTools(File(filesDir,"kyrox-workspace"),linuxRuntime(),sharedFolder())
  private val agents=listOf(Triple("Supervisor","◎","Planning · orchestration · final review"),Triple("Builder","⌘","Code and implementation"),Triple("Backend","◈","APIs · data · logic"),Triple("Designer","✳","UI · user experience"),Triple("QA Engineer","✓","Testing · review"))
  override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); vault=KeyVault(getSharedPreferences("secure_keys",MODE_PRIVATE)); shell(); screen("Overview") }
 
@@ -106,7 +107,7 @@ class MainActivity : AppCompatActivity() {
   activityLog=t(summary(),12f,muted); val log=card(); put(log,activityLog); content.addView(log,p(bottom=dp(10)))
   result=t("Workspace ready. Start a mission to see the Supervisor plan, specialist reports and final review.",13f,white)
   val out=card(); put(out,result); content.addView(out)
-  content.addView(t("Linux / proot runtime and browser automation are not enabled in this build. Enable the Termux integration to give agents a real Termux shell.",10f,muted).apply { setPadding(0,dp(14),0,0) })
+  content.addView(t(if(linuxRuntime().isInstalled()) "KYROX LINUX READY · Agents run commands inside the app-owned Ubuntu environment." else "KYROX LINUX NOT INSTALLED · Install the built-in Ubuntu environment from Terminal. No Termux app is required.",10f,muted).apply { setPadding(0,dp(14),0,0) })
  }
  private fun agentsScreen() {
   section("FIVE AGENTS · ONE MODEL","The workforce")
@@ -145,32 +146,43 @@ class MainActivity : AppCompatActivity() {
   }
  }
  private fun terminalScreen() {
-   section("TERMUX INTEGRATION","Real Linux development shell")
-   val enabled=CheckBox(this).apply { text="Enable full Termux shell for all agents"; setTextColor(white); buttonTintList=android.content.res.ColorStateList.valueOf(green); isChecked=prefs.getBoolean("termux_enabled",false) }
-   content.addView(enabled,p(bottom=dp(8)))
-   content.addView(t("When enabled, agent shell commands run as your normal Termux user in ~/storage/shared/KyroX. Python, pip, Git, Node.js, compilers and installed packages are available. This is not Android root access.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
-   val setup=card(); val sb=col()
-   sb.addView(t("ONE-TIME SETUP",11f,green,true))
-   sb.addView(t("1. Install the official Termux app.\n2. Open Termux and run:\n\n termux-setup-storage  # run once and allow storage permission\n mkdir -p ~/storage/shared/KyroX\n\n3. Edit ~/.termux/termux.properties and add:\n\n allow-external-apps = true\n\n4. Restart Termux.\n5. In Android Settings → Apps → KyroX Agent → Permissions, allow “Run commands in Termux environment”.\n6. Return here and enable the switch.",12f,white).apply { typeface=Typeface.MONOSPACE; setPadding(0,dp(8),0,0) })
-   sb.addView(btn("OPEN KYROX APP PERMISSIONS",false) { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:" + packageName))) },p(top=dp(10)))
-   put(setup,sb); content.addView(setup,p(bottom=dp(12)))
-   enabled.setOnCheckedChangeListener { _,checked ->
-    prefs.edit().putBoolean("termux_enabled",checked).apply()
-    toast(if(checked) "Termux shell enabled for new missions" else "Restricted shell restored")
+   val runtime=linuxRuntime()
+   val installed=runtime.isInstalled()
+   section("KYROX LINUX ENVIRONMENT","Your own Linux development machine")
+   content.addView(t(if(installed) "UBUNTU 24.04 ARM64 · INSTALLED" else "UBUNTU 24.04 ARM64 · NOT INSTALLED",11f,if(installed) green else muted,true),p(bottom=dp(8)))
+   content.addView(t("KyroX downloads and manages its own Ubuntu filesystem inside app storage. The bundled PRoot engine runs Bash and Linux tools without the Termux app or Android root.",12f,muted).apply { setPadding(0,0,0,dp(12)) })
+   if(!installed) {
+    content.addView(btn("⬇  INSTALL KYROX LINUX",true) {
+     val card=card(); val label=t("Preparing installer…",12f,white); put(card,label); content.addView(card,p(top=dp(10)))
+     lifecycleScope.launch {
+      val outcome=runCatching { withContext(Dispatchers.IO) { runtime.install { msg -> runOnUiThread { label.text=msg } } } }
+      label.text=outcome.getOrElse { "INSTALL FAILED\n${it.message}" }
+      if(outcome.isSuccess) { toast("KyroX Ubuntu installed"); screen("Terminal") }
+     }
+    },p(bottom=dp(10)))
+   } else {
+    content.addView(btn("INSTALL DEVELOPER TOOLCHAIN",true) {
+     val card=card(); val label=t("Installing packages…",12f,white); put(card,label); content.addView(card,p(top=dp(10)))
+     lifecycleScope.launch {
+      val outcome=runCatching { withContext(Dispatchers.IO) { runtime.installDeveloperTools { msg -> runOnUiThread { label.text=msg } } } }
+      label.text=outcome.getOrElse { "PACKAGE INSTALL FAILED\n${it.message}" }
+     }
+    },p(bottom=dp(10)))
    }
-   val command=input("e.g. python --version").apply { setSingleLine(true); typeface=Typeface.MONOSPACE }; content.addView(command,p(bottom=dp(8)))
-   content.addView(btn("RUN COMMAND",true) {
+   val command=input("e.g. python3 --version or apt-get update").apply { setSingleLine(true); typeface=Typeface.MONOSPACE }
+   content.addView(command,p(bottom=dp(8)))
+   content.addView(btn("▶  RUN IN KYROX LINUX",installed) {
     val cmd=command.text.toString().trim()
     if(cmd.isBlank()) { command.error="Enter a command"; return@btn }
-    val outputCard=card(); val outputText=t("Running…",11f,white).apply { typeface=Typeface.MONOSPACE }; put(outputCard,outputText); content.addView(outputCard,p(top=dp(10)))
+    val outputCard=card(); val outputText=t("Running in Ubuntu…",11f,white).apply { typeface=Typeface.MONOSPACE }; put(outputCard,outputText); content.addView(outputCard,p(top=dp(10)))
     lifecycleScope.launch {
-     val output=runCatching { withContext(Dispatchers.IO) { workspace().execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { event -> runOnUiThread { appendEvent(event) } } } }.getOrElse { "ERROR: ${it.message}" }
+     val output=runCatching { withContext(Dispatchers.IO) { runtime.execute("terminal",cmd) { event -> appendEvent(event) } } }.getOrElse { "ERROR: ${it.message}" }
      outputText.text="$ $cmd\n\n$output"
     }
-   })
-   content.addView(t("Termux commands execute in ~/storage/shared/KyroX when enabled. Connect that same KyroX folder in the Files tab.",10f,green,true),p(top=dp(10)))
+   },p(bottom=dp(10)))
+   content.addView(t("Default directory: /workspace (KyroX app-private project workspace). Use apt-get to install packages. Root is simulated inside this Linux guest only; Android remains unrooted.",10f,muted))
   }
-private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
+ private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
  private fun modelsScreen() {
   section("OPENROUTER CONFIGURATION","One shared free model")
   val c=card(); val b=col(); b.addView(t("SHARED MODEL ID",10f,green,true))
@@ -183,7 +195,7 @@ private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val 
  }
  private fun settingsScreen() {
   section("PREFERENCES","Workspace settings"); val c=card(); val b=col()
-  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Super · shared across all five agents","Shell" to if(prefs.getBoolean("termux_enabled",false)) "Termux full shell · opt-in" else "Restricted shell · Termux available","Linux runtime" to "Not available in this build","Browser automation" to "Not available in this build").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
+  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Super · shared across all five agents","Shell" to "KyroX-owned Ubuntu ARM64 via PRoot","Linux runtime" to if(linuxRuntime().isInstalled()) "Ubuntu installed" else "Not installed","Browser automation" to "Web search enabled").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
   put(c,b); content.addView(c); content.addView(btn("OPEN MODELS & API KEYS",false) { screen("Models") },p(top=dp(10)))
  }
  private fun runTask() {
