@@ -9,6 +9,7 @@ data class ToolEvent(val agent: String, val kind: String, val detail: String, va
 
 class WorkspaceTools(private val root: File, private val termux: TermuxShell? = null, private val sharedFolder: SharedFolderStorage? = null) {
     val hasTermuxShell: Boolean get() = termux != null
+    val hasSharedFolder: Boolean get() = sharedFolder != null
     init { if (!root.exists()) root.mkdirs(); require(root.isDirectory) { "Workspace is not a directory" } }
 
     @Synchronized
