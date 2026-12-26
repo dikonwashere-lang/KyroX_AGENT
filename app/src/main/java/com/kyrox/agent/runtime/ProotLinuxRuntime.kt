@@ -153,6 +153,7 @@ class ProotLinuxRuntime(context: Context) {
     }
 
     private fun extractTarGz(archive: File, destination: File) {
+        val directories = mutableListOf<Pair<File, Int>>()
         GzipCompressorInputStream(archive.inputStream().buffered()).use { gzip ->
             TarArchiveInputStream(gzip).use { tar ->
                 while (true) {
@@ -163,33 +164,57 @@ class ProotLinuxRuntime(context: Context) {
                     }
                     when {
                         entry.isDirectory -> {
-                            target.mkdirs()
-                            runCatching { target.setReadable(entry.mode and 0b100100100 != 0, false) }
-                            runCatching { target.setWritable(entry.mode and 0b010010010 != 0, false) }
-                            runCatching { target.setExecutable(entry.mode and 0b001001001 != 0, false) }
+                            check(target.exists() || target.mkdirs()) { "Cannot create Ubuntu directory: ${entry.name}" }
+                            // Do not apply restrictive archive modes until extraction is complete.
+                            directories.add(target to entry.mode)
                         }
                         entry.isSymbolicLink -> {
-                            target.parentFile?.mkdirs()
+                            check(target.parentFile?.exists() == true || target.parentFile?.mkdirs() == true) {
+                                "Cannot create parent directory for Ubuntu symlink: ${entry.name}"
+                            }
                             runCatching { android.system.Os.symlink(entry.linkName, target.absolutePath) }
                                 .getOrElse { throw IllegalStateException("Cannot create rootfs symlink ${entry.name}: ${it.message}") }
                         }
                         entry.isLink -> {
-                            target.parentFile?.mkdirs()
+                            check(target.parentFile?.exists() == true || target.parentFile?.mkdirs() == true) {
+                                "Cannot create parent directory for Ubuntu hardlink: ${entry.name}"
+                            }
                             val link = File(destination, entry.linkName).canonicalFile
-                            check(link.path.startsWith(destination.canonicalPath + File.separator)) { "Unsafe hardlink in rootfs" }
+                            check(link.path.startsWith(destination.canonicalPath + File.separator) && link.exists()) {
+                                "Unsafe or missing hardlink target in rootfs: ${entry.linkName}"
+                            }
                             android.system.Os.link(link.absolutePath, target.absolutePath)
                         }
                         entry.isFile -> {
-                            target.parentFile?.mkdirs()
-                            FileOutputStream(target).use { out -> tar.copyTo(out) }
-                            runCatching { target.setReadable(entry.mode and 0b100100100 != 0, false) }
-                            runCatching { target.setWritable(entry.mode and 0b010010010 != 0, false) }
-                            runCatching { target.setExecutable(entry.mode and 0b001001001 != 0, false) }
+                            check(target.parentFile?.exists() == true || target.parentFile?.mkdirs() == true) {
+                                "Cannot create parent directory for Ubuntu file: ${entry.name}"
+                            }
+                            FileOutputStream(target).use { out ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val count = tar.read(buffer)
+                                    if (count < 0) break
+                                    out.write(buffer, 0, count)
+                                }
+                            }
+                            target.setReadable(true, true)
+                            target.setWritable(true, true)
+                            target.setExecutable(entry.mode and 0b001001001 != 0, true)
                         }
                     }
                 }
             }
         }
+        // Every extracted directory is owned by this app. Keep owner access so
+        // PRoot can traverse the guest filesystem even when tar modes are root-only.
+        directories.asReversed().forEach { (directory, mode) ->
+            directory.setReadable(true, true)
+            directory.setWritable(true, true)
+            directory.setExecutable(true, true)
+        }
+        destination.setReadable(true, true)
+        destination.setWritable(true, true)
+        destination.setExecutable(true, true)
     }
 
     private fun sha256(file: File): String {
