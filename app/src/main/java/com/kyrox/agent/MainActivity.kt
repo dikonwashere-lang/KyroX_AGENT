@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
     if(cmd.isBlank()) { command.error="Enter a command"; return@btn }
     val outputCard=card(); val outputText=t("Running…",11f,white).apply { typeface=Typeface.MONOSPACE }; put(outputCard,outputText); content.addView(outputCard,p(top=dp(10)))
     lifecycleScope.launch {
-     val output=withContext(Dispatchers.IO) { workspace().execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { event -> runOnUiThread { appendEvent(event) } } }
+     val output=runCatching { withContext(Dispatchers.IO) { workspace().execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { event -> runOnUiThread { appendEvent(event) } } } }.getOrElse { "ERROR: ${it.message}" }
      outputText.text="$ $cmd\n\n$output"
     }
    })
@@ -145,7 +145,7 @@ private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val 
  }
  private fun settingsScreen() {
   section("PREFERENCES","Workspace settings"); val c=card(); val b=col()
-  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Super · shared across all five agents","Shell" to "Restricted command allowlist","Linux runtime" to "Not available in this build","Browser automation" to "Not available in this build").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
+  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Super · shared across all five agents","Shell" to if(prefs.getBoolean("termux_enabled",false)) "Termux full shell · opt-in" else "Restricted shell · Termux available","Linux runtime" to "Not available in this build","Browser automation" to "Not available in this build").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
   put(c,b); content.addView(c); content.addView(btn("OPEN MODELS & API KEYS",false) { screen("Models") },p(top=dp(10)))
  }
  private fun runTask() {
