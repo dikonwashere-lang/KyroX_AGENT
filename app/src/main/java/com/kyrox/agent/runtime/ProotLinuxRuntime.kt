@@ -162,7 +162,12 @@ class ProotLinuxRuntime(context: Context) {
                         "Unsafe path in Ubuntu archive: ${entry.name}"
                     }
                     when {
-                        entry.isDirectory -> target.mkdirs()
+                        entry.isDirectory -> {
+                            target.mkdirs()
+                            runCatching { target.setReadable(entry.mode and 0b100100100 != 0, false) }
+                            runCatching { target.setWritable(entry.mode and 0b010010010 != 0, false) }
+                            runCatching { target.setExecutable(entry.mode and 0b001001001 != 0, false) }
+                        }
                         entry.isSymbolicLink -> {
                             target.parentFile?.mkdirs()
                             runCatching { android.system.Os.symlink(entry.linkName, target.absolutePath) }
