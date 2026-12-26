@@ -1,0 +1,93 @@
+package com.kyrox.agent.runtime
+
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+data class ToolEvent(val agent: String, val kind: String, val detail: String, val output: String = "", val exitCode: Int? = null)
+
+class WorkspaceTools(private val root: File) {
+    init { if (!root.exists()) root.mkdirs(); require(root.isDirectory) { "Workspace is not a directory" } }
+
+    @Synchronized
+    fun execute(agent: String, request: JSONObject, emit: (ToolEvent) -> Unit): String = try {
+        when (request.optString("tool")) {
+            "list_files" -> {
+                val dir = resolve(request.optString("path", "."))
+                val output = dir.listFiles()?.sortedBy { it.name }?.joinToString("\n") {
+                    (if (it.isDirectory) "DIR  " else "FILE ") + it.name + if (it.isFile) "  (${it.length()} bytes)" else ""
+                } ?: "(empty directory)"
+                emit(ToolEvent(agent, "LIST", relative(dir), output)); output
+            }
+            "read_file" -> {
+                val file = resolve(request.getString("path"))
+                require(file.isFile && file.length() <= 512_000) { "File missing or exceeds 512 KB read limit" }
+                file.readText().also { emit(ToolEvent(agent, "READ", relative(file), "Read ${file.length()} bytes")) }
+            }
+            "write_file" -> {
+                val file = resolve(request.getString("path"))
+                val before = if (file.isFile) file.readText() else ""
+                val data = request.getString("content")
+                require(data.toByteArray().size <= 512_000) { "File exceeds 512 KB write limit" }
+                file.parentFile?.mkdirs(); file.writeText(data)
+                emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", relative(file),
+                    "Saved ${data.length} characters; previous version ${before.length} characters"))
+                "Saved ${relative(file)}"
+            }
+            "delete_file" -> {
+                val file = resolve(request.getString("path"))
+                require(file.isFile && file.delete()) { "Could not delete file" }
+                emit(ToolEvent(agent, "DELETE", relative(file), "Deleted file")); "Deleted ${relative(file)}"
+            }
+            "run_command" -> runCommand(agent, request.getString("command"), emit)
+            else -> throw IllegalArgumentException("Unsupported tool: ${request.optString("tool")}")
+        }
+    } catch (e: Exception) {
+        emit(ToolEvent(agent, "ERROR", e.message ?: "Tool failed"))
+        "TOOL ERROR: ${e.message ?: "Unknown error"}"
+    }
+
+    private fun runCommand(agent: String, line: String, emit: (ToolEvent) -> Unit): String {
+        val args = splitArgs(line)
+        require(args.isNotEmpty()) { "Empty command" }
+        val allowed = setOf("pwd", "ls", "cat", "find", "wc", "head", "tail", "mkdir", "touch")
+        require(args.first() in allowed) { "Command '${args.first()}' is not enabled in the sandbox" }
+        require(args.drop(1).none { it.contains("..") || it.startsWith("/") || it.any { c -> c in ";|&`$><" } }) {
+            "Absolute paths, parent traversal and shell operators are blocked"
+        }
+        val binary = if (args.first() == "pwd") "/system/bin/pwd" else "/system/bin/${args.first()}"
+        emit(ToolEvent(agent, "COMMAND", line, "Running in task workspace…"))
+        val started = System.currentTimeMillis()
+        val process = ProcessBuilder(listOf(binary) + args.drop(1)).directory(root).redirectErrorStream(true).start()
+        if (!process.waitFor(20, TimeUnit.SECONDS)) {
+            process.destroyForcibly(); throw IllegalStateException("Command timed out after 20 seconds")
+        }
+        val output = process.inputStream.bufferedReader().use { it.readText() }.take(20_000)
+        val code = process.exitValue()
+        emit(ToolEvent(agent, "COMMAND", line, output.ifBlank { "(no output)" }, code))
+        "exit_code=$code, duration_ms=${System.currentTimeMillis() - started}\n$output"
+    }
+
+    private fun splitArgs(value: String): List<String> {
+        val out = mutableListOf<String>(); val token = StringBuilder(); var quote: Char? = null
+        value.forEach { ch ->
+            when {
+                quote != null && ch == quote -> quote = null
+                quote == null && (ch == '"' || ch == '\'') -> quote = ch
+                quote == null && ch.isWhitespace() -> if (token.isNotEmpty()) { out.add(token.toString()); token.setLength(0) }
+                else -> token.append(ch)
+            }
+        }
+        require(quote == null) { "Unclosed command quote" }
+        if (token.isNotEmpty()) out.add(token.toString())
+        return out
+    }
+
+    private fun resolve(path: String): File {
+        require(path.isNotBlank() && !path.startsWith("/")) { "Use a relative workspace path" }
+        val base = root.canonicalFile; val target = File(base, path).canonicalFile
+        require(target == base || target.path.startsWith(base.path + File.separator)) { "Path escapes task workspace" }
+        return target
+    }
+    private fun relative(file: File) = file.canonicalFile.relativeTo(root.canonicalFile).path.ifBlank { "." }
+}
