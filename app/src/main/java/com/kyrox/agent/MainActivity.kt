@@ -42,7 +42,7 @@ class MainActivity : AppCompatActivity() {
 
  private fun shell() {
   root=LinearLayout(this).apply { orientation=1; setBackgroundColor(bg) }
-  val sc=ScrollView(this).apply { fillViewport=true; setBackgroundColor(bg) }
+  val sc=ScrollView(this).apply { isFillViewport=true; setBackgroundColor(bg) }
   content=LinearLayout(this).apply { orientation=1; setPadding(dp(18),dp(20),dp(18),dp(28)) }
   sc.addView(content); root.addView(sc,LinearLayout.LayoutParams(-1,0,1f))
   val navScroll=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false; setBackgroundColor(Color.rgb(12,19,15)) }
