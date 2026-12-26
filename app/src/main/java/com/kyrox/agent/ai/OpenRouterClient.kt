@@ -32,8 +32,15 @@ class OpenRouterClient {
         http.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()
-                throw IllegalStateException("OpenRouter HTTP ${response.code}: ${detail ?: body.take(500)}")
+                val detail = runCatching {
+                    val error = JSONObject(body).optJSONObject("error")
+                    val metadata = error?.optJSONObject("metadata")
+                    val message = error?.optString("message").orEmpty()
+                    val provider = metadata?.optString("provider_name").orEmpty()
+                    val raw = metadata?.optString("raw").orEmpty()
+                    listOf(message, if (provider.isNotBlank()) "provider=$provider" else "", if (raw.isNotBlank()) "provider_detail=$raw" else "").filter { it.isNotBlank() }.joinToString(" | ")
+                }.getOrNull().orEmpty()
+                throw IllegalStateException("OpenRouter HTTP ${response.code}: ${detail.ifBlank { body.take(1500) }}")
             }
             val root = JSONObject(body)
             return root.getJSONArray("choices").getJSONObject(0)
