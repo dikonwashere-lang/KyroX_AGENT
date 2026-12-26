@@ -212,7 +212,8 @@ Linux runtime and browser automation are still in development.", 11f, muted))
                         val selected = if (!vault.get(wanted).isNullOrBlank()) wanted else 1
                         selected to (vault.get(selected) ?: error("Missing Supervisor API key"))
                     },
-                    modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },\n                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),\n                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },\n                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
+                    modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },
+                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),\n                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },\n                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
                 result.text = output
                 status.text = "MISSION COMPLETE  •  REVIEW TEAM OUTPUT"
             } catch (e: Exception) {
