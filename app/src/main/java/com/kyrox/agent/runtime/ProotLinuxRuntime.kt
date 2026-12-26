@@ -68,7 +68,7 @@ class ProotLinuxRuntime(context: Context) {
             File(staging, "proc").mkdirs()
             File(staging, "sys").mkdirs()
             File(staging, "workspace").mkdirs()
-            File(staging, "etc/resolv.conf").apply { delete(); parentFile?.mkdirs(); writeText("nameserver 1.1.1.1\\nnameserver 8.8.8.8\\n") }
+            File(staging, "etc/resolv.conf").apply { delete(); parentFile?.mkdirs(); writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n") }
             val old = File(app.filesDir, "linux/ubuntu-rootfs.previous")
             old.deleteRecursively()
             if (rootfs.exists()) check(rootfs.renameTo(old)) { "Cannot move existing Linux environment" }
@@ -183,7 +183,27 @@ class ProotLinuxRuntime(context: Context) {
                             check(link.path.startsWith(destination.canonicalPath + File.separator) && link.exists()) {
                                 "Unsafe or missing hardlink target in rootfs: ${entry.linkName}"
                             }
-                            android.system.Os.link(link.absolutePath, target.absolutePath)
+                            // Android app-private filesystems may reject hardlink(2) with EACCES.
+                            // A tar hardlink has identical file contents, so copy the already-extracted
+                            // target as a safe fallback instead of aborting the entire Ubuntu install.
+                            try {
+                                android.system.Os.link(link.absolutePath, target.absolutePath)
+                            } catch (linkError: Exception) {
+                                runCatching {
+                                    FileOutputStream(target).use { output ->
+                                        link.inputStream().use { input -> input.copyTo(output) }
+                                    }
+                                    target.setReadable(true, true)
+                                    target.setWritable(true, true)
+                                    target.setExecutable(link.canExecute(), true)
+                                }.getOrElse { copyError ->
+                                    throw IllegalStateException(
+                                        "Cannot extract Ubuntu hardlink ${entry.name} (target ${entry.linkName}); " +
+                                            "hardlink failed: ${linkError.message}; copy fallback failed: ${copyError.message}",
+                                        copyError
+                                    )
+                                }
+                            }
                         }
                         entry.isFile -> {
                             check(target.parentFile?.exists() == true || target.parentFile?.mkdirs() == true) {
