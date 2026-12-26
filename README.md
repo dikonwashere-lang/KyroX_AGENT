@@ -7,7 +7,7 @@ Native Kotlin Android app for a personal multi-agent AI workforce.
 - Native Android application (Kotlin, minSdk 26).
 - OpenRouter Chat Completions integration.
 - Android Keystore AES-GCM encryption for saved API key slots.
-- Supervisor planning, specialist work packages, and final Supervisor synthesis.
+- Supervisor planning, four parallel specialist work packages, and final Supervisor synthesis.\n- Live agent activity feed with tool requests, shell command output/exit codes, and file create/edit events.\n- App-private shared task workspace with path traversal protection and bounded file reads/writes.\n- Restricted Android command runner (pwd, ls, cat, find, wc, head, tail, mkdir, touch); commands run without a shell interpreter and cannot use shell chaining or absolute paths.
 - Configurable OpenRouter model ID (default candidate: `nvidia/nemotron-3-super-120b-a12b`).
 - GitHub Actions workflow builds a debug APK and a ZIP containing the complete committed source.
 
@@ -54,7 +54,7 @@ This is the first compilable app foundation, not yet the complete acceptance sco
 - Per-agent model/key mapping UI, usage budgets, streaming, fallback routing, and full settings center.
 - QA execution against real shell/browser tools and broader automated/device tests.
 
-The current specialist workers return model-generated reports; they do not yet receive local shell/browser tools and therefore must not be treated as having executed builds or tests.
+The specialists can now call a limited set of real file and command tools inside the app-private `files/kyrox-workspace` directory. The activity feed reports actual tool requests, command output and exit codes, and file create/edit summaries. This is not yet a Termux/proot Linux distribution: Android does not include general development runtimes such as Python, Node.js, Git or Gradle by default, and the restricted command set cannot build arbitrary projects. Browser automation, full Linux rootfs, richer diff review, deletion approvals, persistent run history, and background execution remain unimplemented.
 
 ## Security
 
