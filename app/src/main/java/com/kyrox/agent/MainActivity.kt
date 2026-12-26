@@ -20,218 +20,147 @@ import java.io.File
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var vault: KeyVault
-    private val client = OpenRouterClient()
-    private lateinit var status: TextView
-    private lateinit var result: TextView
-    private lateinit var activityLog: TextView
-    private val activityLines = mutableListOf<String>()
-    private lateinit var task: EditText
-    private lateinit var model: EditText
-    private lateinit var runButton: MaterialButton
-    private val keyFields = mutableMapOf<Int, EditText>()
-    private val green = Color.rgb(117, 224, 99)
-    private val bg = Color.rgb(8, 13, 11)
-    private val panel = Color.rgb(17, 25, 21)
-    private val muted = Color.rgb(151, 169, 157)
-    private val white = Color.rgb(235, 242, 237)
-    private data class Agent(val name: String, val icon: String, val detail: String)
-    private val agents = listOf(
-        Agent("Builder", "⌘", "Code and implementation"),
-        Agent("Backend", "◈", "APIs, data and logic"),
-        Agent("Designer", "✳", "UI and user experience"),
-        Agent("QA Engineer", "✓", "Testing and review")
-    )
+ private lateinit var vault:KeyVault
+ private val client=OpenRouterClient()
+ private lateinit var root:LinearLayout
+ private lateinit var content:LinearLayout
+ private lateinit var task:EditText
+ private lateinit var model:EditText
+ private lateinit var status:TextView
+ private lateinit var result:TextView
+ private lateinit var activityLog:TextView
+ private lateinit var runButton:MaterialButton
+ private val fields=mutableMapOf<Int,EditText>()
+ private val events=mutableListOf<String>()
+ private val prefs by lazy { getSharedPreferences("kyrox_ui",MODE_PRIVATE) }
+ private val green=Color.rgb(117,224,99); private val bg=Color.rgb(8,13,11)
+ private val panel=Color.rgb(17,25,21); private val muted=Color.rgb(151,169,157)
+ private val white=Color.rgb(235,242,237); private val border=Color.rgb(39,57,46)
+ private val workspace by lazy { WorkspaceTools(File(filesDir,"kyrox-workspace")) }
+ private val agents=listOf(Triple("Supervisor","◎","Planning · orchestration · final review"),Triple("Builder","⌘","Code and implementation"),Triple("Backend","◈","APIs · data · logic"),Triple("Designer","✳","UI · user experience"),Triple("QA Engineer","✓","Testing · review"))
+ override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); vault=KeyVault(getSharedPreferences("secure_keys",MODE_PRIVATE)); shell(); screen("Overview") }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        vault = KeyVault(getSharedPreferences("secure_keys", MODE_PRIVATE))
-        buildUi()
-        for (slot in 1..5) keyFields[slot]?.setText(vault.get(slot).orEmpty())
-        status.text = "SYSTEM READY  •  ${vault.configuredSlots().size}/5 KEY SLOTS"
-    }
-
-    private fun buildUi() {
-        val scroll = ScrollView(this).apply { setBackgroundColor(bg); clipToPadding = false }
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(36))
-        }
-        scroll.addView(page)
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        brand.addView(txt("KYROX", 29f, green, true).apply { letterSpacing = .16f })
-        brand.addView(txt("  /  AGENT", 19f, white, true))
-        page.addView(brand)
-        page.addView(txt("YOUR PERSONAL AI WORKFORCE", 11f, muted, true).apply { letterSpacing = .14f; setPadding(0, dp(5), 0, dp(18)) })
-
-        val hero = card()
-        val heroBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        heroBody.addView(txt("One mission.\nFive minds. One result.", 27f, white, true))
-        heroBody.addView(txt("A Supervisor coordinates four specialists to plan, execute and review your work.", 14f, muted).apply { setPadding(0, dp(8), 0, dp(15)) })
-        val badges = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        badges.addView(pill("1 SUPERVISOR"))
-        badges.addView(space(8))
-        badges.addView(pill("4 SPECIALISTS"))
-        heroBody.addView(badges)
-        put(hero, heroBody)
-        page.addView(hero, params(bottom = 22))
-
-        section(page, "01", "THE WORKFORCE", "Your specialist team")
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        for (i in agents.indices step 2) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(agentCard(agents[i]), LinearLayout.LayoutParams(0, dp(128), 1f))
-            row.addView(space(10))
-            row.addView(agentCard(agents[i + 1]), LinearLayout.LayoutParams(0, dp(128), 1f))
-            grid.addView(row, params(bottom = 10))
-        }
-        page.addView(grid, params(bottom = 22))
-
-        section(page, "02", "INTELLIGENCE", "Connect OpenRouter")
-        val config = card()
-        val configBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        configBody.addView(txt("ENCRYPTED API KEY SLOTS", 11f, green, true))
-        configBody.addView(txt("Give each specialist a separate key, or leave it blank to use the Supervisor key.", 13f, muted).apply { setPadding(0, dp(5), 0, dp(8)) })
-        val hints = listOf("Supervisor key", "Builder agent key", "Backend agent key", "Designer agent key", "QA Engineer agent key")
-        for (slot in 1..5) {
-            val f = input(hints[slot - 1]).apply { inputType = 129 }
-            keyFields[slot] = f
-            configBody.addView(f, params(bottom = 8))
-        }
-        configBody.addView(txt("MODEL ID", 11f, green, true).apply { setPadding(0, dp(6), 0, dp(5)) })
-        model = input("OpenRouter model ID").apply { setText("nvidia/nemotron-3-super-120b-a12b") }
-        configBody.addView(model)
-        configBody.addView(button("SAVE ENCRYPTED CONFIGURATION", false) { saveKeys() }, params(top = 10))
-        put(config, configBody)
-        page.addView(config, params(bottom = 22))
-
-        section(page, "03", "NEW MISSION", "What should your team do?")
-        task = input("Describe your task, goal or project…").apply {
-            minLines = 4
-            gravity = Gravity.TOP
-            setPadding(dp(15), dp(14), dp(15), dp(14))
-        }
-        page.addView(task, params(bottom = 12))
-        runButton = button("▶   RUN WORKFORCE", true) { runTask() }
-        page.addView(runButton, params(bottom = 12))
-        status = txt("SYSTEM READY", 12f, green, true).apply { letterSpacing = .06f }
-        page.addView(status, params(bottom = 22))
-
-        section(page, "04", "MISSION CONTROL", "Plans · agent reports · final review")
-        val output = card()
-        activityLog = txt("LIVE ACTIVITY\nNo agent actions yet.", 12f, muted)
-        put(output, activityLog)
-        result = txt("Your workspace is ready.\n\nDescribe a mission above and the Supervisor will coordinate all four specialists. Their reports and the final review will appear here.", 14f, white)
-        put(output, result)
-        page.addView(output, params(bottom = 20))
-        page.addView(txt("KYROX AGENT  •  CLOUD WORKFORCE BUILD\nLinux runtime and browser automation are still in development.", 11f, muted))
-        setContentView(scroll)
-    }
-
-    private fun section(parent: LinearLayout, n: String, title: String, sub: String) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(txt(n, 12f, green, true).apply { setPadding(0, 0, dp(10), 0) })
-        row.addView(txt(title, 12f, white, true).apply { letterSpacing = .12f })
-        parent.addView(row)
-        parent.addView(txt(sub, 19f, white, true).apply { setPadding(0, dp(4), 0, dp(12)) })
-    }
-
-    private fun agentCard(agent: Agent): View {
-        val c = card()
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(txt(agent.icon, 23f, green, true))
-        body.addView(txt(agent.name, 15f, white, true).apply { setPadding(0, dp(4), 0, dp(3)) })
-        body.addView(txt(agent.detail, 11f, muted))
-        put(c, body)
-        return c
-    }
-
-    private fun card() = MaterialCardView(this).apply {
-        setCardBackgroundColor(panel)
-        radius = dp(19).toFloat()
-        cardElevation = 0f
-        strokeWidth = dp(1)
-        setStrokeColor(Color.rgb(39, 57, 46))
-        addView(LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }, android.widget.FrameLayout.LayoutParams(-1, -2))
-    }
-    private fun put(card: MaterialCardView, view: View) { (card.getChildAt(0) as LinearLayout).addView(view) }
-    private fun txt(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color); includeFontPadding = false
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setLineSpacing(dp(2).toFloat(), 1f)
-    }
-    private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(muted); setTextColor(white); textSize = 14f
-        setSingleLine(false); maxLines = 8
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(10, 17, 13)); cornerRadius = dp(12).toFloat()
-            setStroke(dp(1), Color.rgb(48, 70, 55))
-        }
-        setPadding(dp(14), dp(13), dp(14), dp(13))
-    }
-    private fun button(label: String, primary: Boolean, action: () -> Unit) = MaterialButton(this).apply {
-        text = label; textSize = 14f; letterSpacing = .04f; cornerRadius = dp(13)
-        setTextColor(if (primary) Color.rgb(5, 15, 8) else green)
-        backgroundTintList = android.content.res.ColorStateList.valueOf(if (primary) green else Color.rgb(31, 47, 35))
-        setOnClickListener { action() }
-    }
-    private fun pill(value: String) = txt(value, 10f, green, true).apply {
-        background = GradientDrawable().apply { setColor(Color.rgb(27, 48, 31)); cornerRadius = dp(30).toFloat() }
-        setPadding(dp(10), dp(7), dp(10), dp(7))
-    }
-    private fun space(width: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(width), 1) }
-    private fun params(top: Int = 0, bottom: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
-        topMargin = dp(top); bottomMargin = dp(bottom)
-    }
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun saveKeys() {
-        for (slot in 1..5) vault.put(slot, keyFields[slot]?.text?.toString()?.trim().orEmpty())
-        status.text = "CONFIGURATION SAVED  •  ${vault.configuredSlots().size}/5 ENCRYPTED SLOTS"
-        Toast.makeText(this, "Keys encrypted with Android Keystore", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun appendActivity(event: ToolEvent) {
-        val line = buildString {
-            append("[${event.agent.uppercase()}] ${event.kind}: ${event.detail}")
-            if (event.exitCode != null) append("  •  EXIT ${event.exitCode}")
-            if (event.output.isNotBlank()) append("\n${event.output.take(700)}")
-        }
-        activityLines.add(line)
-        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\n\n" + activityLines.takeLast(35).joinToString("\n\n")
-    }
-
-    private fun runTask() {
-        val prompt = task.text.toString().trim()
-        if (prompt.isBlank()) { task.error = "Describe your mission first"; return }
-        saveKeys()
-        if (vault.get(1).isNullOrBlank()) { status.text = "ADD YOUR SUPERVISOR OPENROUTER KEY FIRST"; return }
-        runButton.isEnabled = false
-        activityLines.clear()
-        activityLog.text = "LIVE ACTIVITY\nWaiting for agent actions…"
-        result.text = "Supervisor is preparing your mission…"
-        lifecycleScope.launch {
-            try {
-                val slotMap = mapOf("supervisor" to 1, "implementation" to 2, "backend" to 3, "ux" to 4, "quality" to 5)
-                val output = Workforce(client).execute(prompt,
-                    keyFor = { role ->
-                        val wanted = slotMap[role] ?: 1
-                        val selected = if (!vault.get(wanted).isNullOrBlank()) wanted else 1
-                        selected to (vault.get(selected) ?: error("Missing Supervisor API key"))
-                    },
-                    modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },
-                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),
-                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },
-                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
-                result.text = output
-                status.text = "MISSION COMPLETE  •  REVIEW TEAM OUTPUT"
-            } catch (e: Exception) {
-                status.text = "MISSION FAILED  •  ${e.message ?: "UNKNOWN ERROR"}"
-                result.text = "Check your API key, model ID and network connection.\n\n${e.message ?: "Unknown error"}"
-            } finally { runButton.isEnabled = true }
-        }
-    }
+ private fun shell() {
+  root=LinearLayout(this).apply { orientation=1; setBackgroundColor(bg) }
+  val sc=ScrollView(this).apply { fillViewport=true; setBackgroundColor(bg) }
+  content=LinearLayout(this).apply { orientation=1; setPadding(dp(18),dp(20),dp(18),dp(28)) }
+  sc.addView(content); root.addView(sc,LinearLayout.LayoutParams(-1,0,1f))
+  val navScroll=HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false; setBackgroundColor(Color.rgb(12,19,15)) }
+  val nav=LinearLayout(this).apply { orientation=0; setPadding(dp(8),dp(8),dp(8),dp(8)) }
+  listOf("Overview","Agents","Files","Terminal","Activity","Models","Settings").forEach { label ->
+   nav.addView(TextView(this).apply { text=label; textSize=12f; gravity=Gravity.CENTER; setPadding(dp(14),dp(12),dp(14),dp(12)); setTextColor(muted); background=shape(Color.TRANSPARENT,30); setOnClickListener { screen(label) } },LinearLayout.LayoutParams(-2,-2).apply { rightMargin=dp(5) })
+  }
+  navScroll.addView(nav); root.addView(navScroll); setContentView(root)
+ }
+ private fun screen(name:String) {
+  content.removeAllViews()
+  val head=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }
+  val brand=col(); brand.addView(t("KYROX / AGENT",22f,white,true)); brand.addView(t("YOUR PERSONAL AI WORKSPACE",9f,muted,true))
+  head.addView(brand,LinearLayout.LayoutParams(0,-2,1f)); head.addView(pill("● ONLINE"))
+  content.addView(head,p(bottom=dp(20))); content.addView(t(name.uppercase(),10f,green,true),p(bottom=dp(8)))
+  when(name) {
+   "Overview" -> overview()
+   "Agents" -> agentsScreen()
+   "Files" -> filesScreen()
+   "Terminal" -> terminalScreen()
+   "Activity" -> activityScreen()
+   "Models" -> modelsScreen()
+   else -> settingsScreen()
+  }
+  val nav=root.getChildAt(1) as HorizontalScrollView
+  val row=nav.getChildAt(0) as LinearLayout
+  for(i in 0 until row.childCount) { val v=row.getChildAt(i) as TextView; val active=v.text.toString()==name; v.setTextColor(if(active) green else muted); v.background=shape(if(active) Color.rgb(30,51,33) else Color.TRANSPARENT,30) }
+ }
+ private fun overview() {
+  val hero=card(); val b=col()
+  b.addView(t("Build something\nextraordinary.",29f,white,true))
+  b.addView(t("One Supervisor. Four specialists. One shared free model. A workspace built to turn instructions into real file changes.",13f,muted).apply { setPadding(0,dp(9),0,dp(15)) })
+  val badges=LinearLayout(this).apply { orientation=0 }; badges.addView(pill("5 AI AGENTS")); badges.addView(space(7)); badges.addView(pill("OPENROUTER")); badges.addView(space(7)); badges.addView(pill("LOCAL WORKSPACE"))
+  b.addView(badges); put(hero,b); content.addView(hero,p(bottom=dp(18)))
+  section("WORKSPACE OVERVIEW","Your system at a glance")
+  val stats=LinearLayout(this).apply { orientation=0 }; stat(stats,"05","Agents"); stat(stats,"${vault.configuredSlots().size}/5","Keys"); stat(stats,"${events.size}","Events"); content.addView(stats,p(bottom=dp(18)))
+  section("THE WORKFORCE","Meet your agents"); agents.forEach { agentRow(it.first,it.second,it.third) }
+  section("NEW MISSION","What should your team do?")
+  task=input("Describe a task, feature or project…").apply { minLines=4; gravity=Gravity.TOP }
+  content.addView(task,p(bottom=dp(10))); runButton=btn("▶  RUN WORKFORCE",true) { runTask() }; content.addView(runButton,p(bottom=dp(10)))
+  status=t("SYSTEM READY · ${vault.configuredSlots().size}/5 KEY SLOTS",11f,green,true); content.addView(status,p(bottom=dp(12)))
+  section("MISSION CONTROL","Live agent output")
+  activityLog=t(summary(),12f,muted); val log=card(); put(log,activityLog); content.addView(log,p(bottom=dp(10)))
+  result=t("Workspace ready. Start a mission to see the Supervisor plan, specialist reports and final review.",13f,white)
+  val out=card(); put(out,result); content.addView(out)
+  content.addView(t("Linux / proot runtime and browser automation are not enabled in this build. Commands use the restricted workspace toolset.",10f,muted).apply { setPadding(0,dp(14),0,0) })
+ }
+ private fun agentsScreen() {
+  section("FIVE AGENTS · ONE MODEL","The workforce")
+  content.addView(t("Each agent has its own responsibility, but every request uses the exact same shared model ID.",13f,muted).apply { setPadding(0,0,0,dp(12)) })
+  agents.forEachIndexed { i,a -> val c=card(); val b=col(); val r=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; r.addView(t(a.second,26f,green,true),LinearLayout.LayoutParams(dp(44),-2)); val info=col(); info.addView(t(a.first,16f,white,true)); info.addView(t(a.third,11f,muted)); r.addView(info,LinearLayout.LayoutParams(0,-2,1f)); r.addView(pill(if(i==0) "SUPERVISOR" else "SPECIALIST")); b.addView(r); b.addView(divider()); b.addView(t("SHARED MODEL · ${sharedModel()}",11f,green,true)); put(c,b); content.addView(c,p(bottom=dp(9))) }
+ }
+ private fun filesScreen() {
+  section("PROJECT WORKSPACE","Files and changes")
+  val dir=File(filesDir,"kyrox-workspace")
+  val files=dir.walkTopDown().filter { it.isFile }.take(100).toList()
+  if(files.isEmpty()) content.addView(t("No project files yet. Agent-created files will appear here.",13f,muted))
+  files.forEach { file -> val c=card(); val row=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; val rel=file.relativeTo(dir).path; val name=col(); name.addView(t(rel,13f,white,true)); name.addView(t("${file.length()} bytes",10f,muted)); row.addView(name,LinearLayout.LayoutParams(0,-2,1f)); row.addView(btn("OPEN",false) { val body=card(); put(body,t(runCatching { file.readText().take(12000) }.getOrDefault("Unable to read file"),11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(body,0,p(bottom=dp(10))) }); put(c,row); content.addView(c,p(bottom=dp(8))) }
+ }
+ private fun terminalScreen() {
+  section("RESTRICTED SHELL","Workspace terminal")
+  content.addView(t("App-private workspace only. Allowed: pwd, ls, cat, find, wc, head, tail, mkdir, touch. This is not Termux or a full Linux shell.",12f,muted).apply { setPadding(0,0,0,dp(12)) })
+  val command=input("e.g. ls").apply { setSingleLine(true); typeface=Typeface.MONOSPACE }; content.addView(command,p(bottom=dp(8)))
+  content.addView(btn("RUN COMMAND",true) {
+   val cmd=command.text.toString().trim()
+   if(cmd.isBlank()) { command.error="Enter a command"; return@btn }
+   val output=workspace.execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { appendEvent(it) }
+   val c=card(); put(c,t("$ $cmd\n\n$output",11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(c,p(top=dp(10)))
+  })
+ }
+ private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
+ private fun modelsScreen() {
+  section("OPENROUTER CONFIGURATION","One shared free model")
+  val c=card(); val b=col(); b.addView(t("SHARED MODEL ID",10f,green,true))
+  model=input("openrouter/free").apply { setSingleLine(true); setText(prefs.getString("shared_model","openrouter/free")) }; b.addView(model,p(top=dp(7),bottom=dp(8)))
+  b.addView(t("Default: openrouter/free. The same model ID is sent for Supervisor planning, all specialists and final review. Or enter a specific OpenRouter model ID ending in :free.",11f,muted))
+  b.addView(divider()); b.addView(t("ENCRYPTED API KEY SLOTS",10f,green,true)); b.addView(t("Each agent can use its own key. Empty specialist slots fall back to the Supervisor key. Keys are protected by Android Keystore AES-GCM.",11f,muted).apply { setPadding(0,dp(5),0,dp(9)) })
+  val labels=listOf("Supervisor key","Builder key","Backend key","Designer key","QA Engineer key")
+  for(i in 1..5) { val f=input(labels[i-1]).apply { inputType=129; setText(vault.get(i).orEmpty()) }; fields[i]=f; b.addView(f,p(bottom=dp(8))) }
+  b.addView(btn("SAVE MODEL & ENCRYPTED KEYS",true) { saveConfig() },p(top=dp(8))); put(c,b); content.addView(c)
+ }
+ private fun settingsScreen() {
+  section("PREFERENCES","Workspace settings"); val c=card(); val b=col()
+  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "One shared OpenRouter free model","Shell" to "Restricted command allowlist","Linux runtime" to "Not available in this build","Browser automation" to "Not available in this build").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
+  put(c,b); content.addView(c); content.addView(btn("OPEN MODELS & API KEYS",false) { screen("Models") },p(top=dp(10)))
+ }
+ private fun runTask() {
+  val prompt=task.text.toString().trim(); if(prompt.isBlank()) { task.error="Describe your mission first"; return }
+  saveConfig()
+  if(vault.get(1).isNullOrBlank()) { status.text="ADD SUPERVISOR KEY FIRST"; screen("Models"); return }
+  val shared=sharedModel(); runButton.isEnabled=false; events.clear(); activityLog.text="Starting Supervisor…"; result.text="Supervisor is preparing your mission…"
+  lifecycleScope.launch {
+   try {
+    val slots=mapOf("supervisor" to 1,"implementation" to 2,"backend" to 3,"ux" to 4,"quality" to 5)
+    val output=Workforce(client).execute(prompt,keyFor={ role -> val wanted=slots[role] ?: 1; val slot=if(vault.get(wanted).isNullOrBlank()) 1 else wanted; slot to (vault.get(slot) ?: error("Missing Supervisor key")) },modelFor={ shared },tools=workspace,progress={ msg -> runOnUiThread { status.text=msg.uppercase() } },onToolEvent={ appendEvent(it) })
+    result.text=output; status.text="MISSION COMPLETE · REVIEW TEAM OUTPUT"
+   } catch(e:Exception) { status.text="MISSION FAILED"; result.text="Check your OpenRouter key, model ID and connection.\n\n${e.message ?: "Unknown error"}" }
+   finally { runButton.isEnabled=true }
+  }
+ }
+ private fun appendEvent(e:ToolEvent) { val line="[ ${e.agent.uppercase()} ] ${e.kind}: ${e.detail}"+(e.exitCode?.let { " · EXIT $it" } ?: "")+(if(e.output.isBlank()) "" else "\n"+e.output.take(600)); events.add(line); runOnUiThread { if(::activityLog.isInitialized) activityLog.text=summary() } }
+ private fun summary()=if(events.isEmpty()) "LIVE ACTIVITY\nNo agent actions yet." else "LIVE ACTIVITY · ${events.size} EVENTS\n\n"+events.takeLast(60).asReversed().joinToString("\n\n")
+ private fun sharedModel()=if(::model.isInitialized) model.text.toString().trim().ifBlank { "openrouter/free" } else prefs.getString("shared_model","openrouter/free") ?: "openrouter/free"
+ private fun saveConfig() { prefs.edit().putString("shared_model",sharedModel()).apply(); for(i in 1..5) fields[i]?.let { vault.put(i,it.text.toString().trim()) }; if(::status.isInitialized) status.text="CONFIGURATION SAVED · ${vault.configuredSlots().size}/5 KEYS"; toast("Configuration saved") }
+ private fun agentRow(n:String,ic:String,d:String) { val c=card(); val r=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; r.addView(t(ic,24f,green,true),LinearLayout.LayoutParams(dp(42),-2)); val info=col(); info.addView(t(n,14f,white,true)); info.addView(t(d,11f,muted)); info.addView(t("SHARED FREE MODEL",9f,green,true)); r.addView(info); put(c,r); content.addView(c,p(bottom=dp(8))) }
+ private fun stat(row:LinearLayout,v:String,l:String) { val c=card(); val b=col(); b.addView(t(v,22f,green,true)); b.addView(t(l,10f,muted)); put(c,b); row.addView(c,LinearLayout.LayoutParams(0,-2,1f).apply { rightMargin=dp(6) }) }
+ private fun section(k:String,s:String) { content.addView(t(k,9f,green,true),p(top=dp(9),bottom=dp(4))); content.addView(t(s,19f,white,true),p(bottom=dp(10))) }
+ private fun col()=LinearLayout(this).apply { orientation=1 }
+ private fun card()=MaterialCardView(this).apply { setCardBackgroundColor(panel); radius=dp(18).toFloat(); cardElevation=0f; strokeWidth=dp(1); setStrokeColor(border); addView(col().apply { setPadding(dp(15),dp(15),dp(15),dp(15)) },android.widget.FrameLayout.LayoutParams(-1,-2)) }
+ private fun put(c:MaterialCardView,v:View) { (c.getChildAt(0) as LinearLayout).addView(v) }
+ private fun t(s:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply { text=s; textSize=size; setTextColor(color); includeFontPadding=false; if(bold) typeface=Typeface.create("sans-serif-medium",0); setLineSpacing(dp(2).toFloat(),1f) }
+ private fun input(h:String)=EditText(this).apply { hint=h; setHintTextColor(muted); setTextColor(white); textSize=13f; maxLines=8; background=shape(Color.rgb(10,17,13),12).apply { setStroke(dp(1),Color.rgb(48,70,55)) }; setPadding(dp(13),dp(12),dp(13),dp(12)) }
+ private fun btn(s:String,primary:Boolean,action:()->Unit)=MaterialButton(this).apply { text=s; textSize=12f; cornerRadius=dp(12); setTextColor(if(primary) Color.rgb(5,15,8) else green); backgroundTintList=android.content.res.ColorStateList.valueOf(if(primary) green else Color.rgb(22,32,26)); setOnClickListener { action() } }
+ private fun pill(s:String)=t(s,9f,green,true).apply { background=shape(Color.rgb(27,48,31),30); setPadding(dp(9),dp(7),dp(9),dp(7)) }
+ private fun divider()=View(this).apply { setBackgroundColor(border); layoutParams=LinearLayout.LayoutParams(-1,dp(1)).apply { topMargin=dp(12); bottomMargin=dp(12) } }
+ private fun shape(c:Int,r:Int)=GradientDrawable().apply { setColor(c); cornerRadius=dp(r).toFloat() }
+ private fun space(w:Int)=View(this).apply { layoutParams=LinearLayout.LayoutParams(dp(w),1) }
+ private fun p(top:Int=0,bottom:Int=0)=LinearLayout.LayoutParams(-1,-2).apply { topMargin=top; bottomMargin=bottom }
+ private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+ private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
 }
