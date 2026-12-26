@@ -201,7 +201,10 @@ class MainActivity : AppCompatActivity() {
             if (event.output.isNotBlank()) append("\\n${event.output.take(700)}")
         }
         activityLines.add(line)
-        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")\n    }\n\n    private fun runTask() {
+        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")
+    }
+
+    private fun runTask() {
         val prompt = task.text.toString().trim()
         if (prompt.isBlank()) { task.error = "Describe your mission first"; return }
         saveKeys()
