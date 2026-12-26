@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 data class ToolEvent(val agent: String, val kind: String, val detail: String, val output: String = "", val exitCode: Int? = null)
 
 class WorkspaceTools(private val root: File, private val termux: TermuxShell? = null) {
+    val hasTermuxShell: Boolean get() = termux != null
     init { if (!root.exists()) root.mkdirs(); require(root.isDirectory) { "Workspace is not a directory" } }
 
     @Synchronized
