@@ -7,7 +7,10 @@ Native Kotlin Android app for a personal multi-agent AI workforce.
 - Native Android application (Kotlin, minSdk 26).
 - OpenRouter Chat Completions integration.
 - Android Keystore AES-GCM encryption for saved API key slots.
-- Supervisor planning, four parallel specialist work packages, and final Supervisor synthesis.\n- Live agent activity feed with tool requests, shell command output/exit codes, and file create/edit events.\n- App-private shared task workspace with path traversal protection and bounded file reads/writes.\n- Restricted Android command runner (pwd, ls, cat, find, wc, head, tail, mkdir, touch); commands run without a shell interpreter and cannot use shell chaining or absolute paths.
+- Supervisor planning, four parallel specialist work packages, and final Supervisor synthesis.
+- Live agent activity feed with tool requests, shell command output/exit codes, and file create/edit events.
+- App-private shared task workspace with path traversal protection and bounded file reads/writes.
+- Restricted Android command runner (pwd, ls, cat, find, wc, head, tail, mkdir, touch); commands run without a shell interpreter and cannot use shell chaining or absolute paths.
 - Configurable OpenRouter model ID (default candidate: `nvidia/nemotron-3-super-120b-a12b`).
 - GitHub Actions workflow builds a debug APK and a ZIP containing the complete committed source.
 
