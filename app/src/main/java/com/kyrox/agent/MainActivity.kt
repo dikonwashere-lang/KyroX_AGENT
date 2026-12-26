@@ -119,7 +119,9 @@ class MainActivity : AppCompatActivity() {
 
         section(page, "04", "MISSION CONTROL", "Plans · agent reports · final review")
         val output = card()
-        result = txt("Your workspace is ready.\n\nDescribe a mission above and the Supervisor will coordinate all four specialists. Their reports and the final review will appear here.", 14f, muted)
+        activityLog = txt("LIVE ACTIVITY\nNo agent actions yet.", 12f, muted)
+        put(output, activityLog)
+        result = txt("Your workspace is ready.\n\nDescribe a mission above and the Supervisor will coordinate all four specialists. Their reports and the final review will appear here.", 14f, white)
         put(output, result)
         page.addView(output, params(bottom = 20))
         page.addView(txt("KYROX AGENT  •  CLOUD WORKFORCE BUILD\nLinux runtime and browser automation are still in development.", 11f, muted))
@@ -192,13 +194,22 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Keys encrypted with Android Keystore", Toast.LENGTH_SHORT).show()
     }
 
-    private fun appendActivity(event: ToolEvent) {\n        val line = buildString {\n            append("[${event.agent.uppercase()}] ${event.kind}: ${event.detail}")\n            if (event.exitCode != null) append("  •  EXIT ${event.exitCode}")\n            if (event.output.isNotBlank()) append("\\n${event.output.take(700)}")\n        }\n        activityLines.add(line)\n        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")\n    }\n\n    private fun runTask() {
+    private fun appendActivity(event: ToolEvent) {
+        val line = buildString {
+            append("[${event.agent.uppercase()}] ${event.kind}: ${event.detail}")
+            if (event.exitCode != null) append("  •  EXIT ${event.exitCode}")
+            if (event.output.isNotBlank()) append("\\n${event.output.take(700)}")
+        }
+        activityLines.add(line)
+        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")\n    }\n\n    private fun runTask() {
         val prompt = task.text.toString().trim()
         if (prompt.isBlank()) { task.error = "Describe your mission first"; return }
         saveKeys()
         if (vault.get(1).isNullOrBlank()) { status.text = "ADD YOUR SUPERVISOR OPENROUTER KEY FIRST"; return }
         runButton.isEnabled = false
-        activityLines.clear()\n        activityLog.text = "LIVE ACTIVITY\\nWaiting for agent actions…"\n        result.text = "Supervisor is preparing your mission…"
+        activityLines.clear()
+        activityLog.text = "LIVE ACTIVITY\\nWaiting for agent actions…"
+        result.text = "Supervisor is preparing your mission…"
         lifecycleScope.launch {
             try {
                 val slotMap = mapOf("supervisor" to 1, "implementation" to 2, "backend" to 3, "ux" to 4, "quality" to 5)
@@ -209,7 +220,9 @@ class MainActivity : AppCompatActivity() {
                         selected to (vault.get(selected) ?: error("Missing Supervisor API key"))
                     },
                     modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },
-                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),\n                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },\n                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
+                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),
+                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },
+                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
                 result.text = output
                 status.text = "MISSION COMPLETE  •  REVIEW TEAM OUTPUT"
             } catch (e: Exception) {
