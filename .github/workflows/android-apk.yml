@@ -56,6 +56,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Fetch pinned ARM64 PRoot runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/Ultra-Guru/Aroxagent/780de6d8ec2c0f4c5f15e9cf4e87e5ae90567e9c/platform/terminal/src/main/jniLibs/arm64-v8a"
+          dest="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$dest"
+          for name in libproot.so libproot-loader.so libproot-loader32.so libtalloc.so libandroid-shmem.so; do curl -fsSL "$base/$name" -o "$dest/$name"; done
+          cat > /tmp/proot.sha256 <<'EOF'
+          ea47e17da8e6ff4882c169c6508861e5b4be9227e477c6020f4f14facc85c10d  app/src/main/jniLibs/arm64-v8a/libproot.so
+          44ef39c1e1a18c09f6e4c4b5d6f8bba82d30596598bd155ec162d05c5122ff04  app/src/main/jniLibs/arm64-v8a/libproot-loader.so
+          25f6bd90bc5a3d3088026289a0d3eaf3e502bd2b00e5cb74fadd9791132efa34  app/src/main/jniLibs/arm64-v8a/libproot-loader32.so
+          3c9b207c0a6ea2896b7523e03f55d9ab0d9e88baa115d4c32b84058ff4246fbb  app/src/main/jniLibs/arm64-v8a/libtalloc.so
+          84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731  app/src/main/jniLibs/arm64-v8a/libandroid-shmem.so
+          EOF
+          sha256sum -c /tmp/proot.sha256
+
       - name: Run unit tests and assemble debug APK
         run: |
           gradle --no-daemon testDebugUnitTest
