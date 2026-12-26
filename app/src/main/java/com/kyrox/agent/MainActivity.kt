@@ -202,6 +202,7 @@ class MainActivity : AppCompatActivity() {
   val prompt=task.text.toString().trim(); if(prompt.isBlank()) { task.error="Describe your mission first"; return }
   saveConfig()
   if(vault.get(1).isNullOrBlank()) { status.text="ADD SUPERVISOR KEY FIRST"; screen("Models"); return }
+  if(!linuxRuntime().isInstalled()) { status.text="INSTALL KYROX LINUX FIRST"; screen("Terminal"); toast("Install the built-in Ubuntu environment before running agents"); return }
   val shared=sharedModel(); runButton.isEnabled=false; events.clear(); activityLog.text="Starting Supervisor…"; result.text="Supervisor is preparing your mission…"
   lifecycleScope.launch {
    try {
