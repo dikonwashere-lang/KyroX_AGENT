@@ -198,10 +198,10 @@ class MainActivity : AppCompatActivity() {
         val line = buildString {
             append("[${event.agent.uppercase()}] ${event.kind}: ${event.detail}")
             if (event.exitCode != null) append("  •  EXIT ${event.exitCode}")
-            if (event.output.isNotBlank()) append("\\n${event.output.take(700)}")
+            if (event.output.isNotBlank()) append("\n${event.output.take(700)}")
         }
         activityLines.add(line)
-        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")
+        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\n\n" + activityLines.takeLast(35).joinToString("\n\n")
     }
 
     private fun runTask() {
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         if (vault.get(1).isNullOrBlank()) { status.text = "ADD YOUR SUPERVISOR OPENROUTER KEY FIRST"; return }
         runButton.isEnabled = false
         activityLines.clear()
-        activityLog.text = "LIVE ACTIVITY\\nWaiting for agent actions…"
+        activityLog.text = "LIVE ACTIVITY\nWaiting for agent actions…"
         result.text = "Supervisor is preparing your mission…"
         lifecycleScope.launch {
             try {
