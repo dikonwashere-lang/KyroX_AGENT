@@ -186,8 +186,8 @@ class MainActivity : AppCompatActivity() {
  private fun modelsScreen() {
   section("OPENROUTER CONFIGURATION","One shared free model")
   val c=card(); val b=col(); b.addView(t("SHARED MODEL ID",10f,green,true))
-  model=input("nvidia/nemotron-3-super-120b-a12b:free").apply { setSingleLine(true); setText((prefs.getString("shared_model", "nvidia/nemotron-3-super-120b-a12b:free") ?: "nvidia/nemotron-3-super-120b-a12b:free").let { if (it == "openrouter/free") "nvidia/nemotron-3-super-120b-a12b:free" else it }) }; b.addView(model,p(top=dp(7),bottom=dp(8)))
-  b.addView(t("Default: NVIDIA Nemotron 3 Super 120B A12B (Free). All five agents use this exact model ID; you can change it to another OpenRouter :free model.",11f,muted))
+  model=input("nvidia/nemotron-3-ultra-550b-a55b:free").apply { setSingleLine(true); setText((prefs.getString("shared_model", "nvidia/nemotron-3-ultra-550b-a55b:free") ?: "nvidia/nemotron-3-ultra-550b-a55b:free").let { if (it == "openrouter/free" || it == "nvidia/nemotron-3-super-120b-a12b") "nvidia/nemotron-3-ultra-550b-a55b:free" else it }) }; b.addView(model,p(top=dp(7),bottom=dp(8)))
+  b.addView(t("Default: NVIDIA Nemotron 3 Ultra 550B A55B (Free). All five agents use this exact model ID; you can change it to another OpenRouter :free model.",11f,muted))
   b.addView(divider()); b.addView(t("ENCRYPTED API KEY SLOTS",10f,green,true)); b.addView(t("Each agent can use its own key. Empty specialist slots fall back to the Supervisor key. Keys are protected by Android Keystore AES-GCM.",11f,muted).apply { setPadding(0,dp(5),0,dp(9)) })
   val labels=listOf("Supervisor key","Builder key","Backend key","Designer key","QA Engineer key")
   for(i in 1..5) { val f=input(labels[i-1]).apply { inputType=129; setText(vault.get(i).orEmpty()) }; fields[i]=f; b.addView(f,p(bottom=dp(8))) }
@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
  }
  private fun settingsScreen() {
   section("PREFERENCES","Workspace settings"); val c=card(); val b=col()
-  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Super · shared across all five agents","Shell" to "KyroX-owned Ubuntu ARM64 via PRoot","Linux runtime" to if(linuxRuntime().isInstalled()) "Ubuntu installed" else "Not installed","Browser automation" to "Web search enabled").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
+  listOf("Encrypted API keys" to "Android Keystore · AES-GCM","Workspace" to "App-private kyrox-workspace","Agents" to "Supervisor + four parallel specialists","Model policy" to "NVIDIA Nemotron 3 Ultra · shared across all five agents","Shell" to "KyroX-owned Ubuntu ARM64 via PRoot","Linux runtime" to if(linuxRuntime().isInstalled()) "Ubuntu installed" else "Not installed","Browser automation" to "Web search enabled").forEach { b.addView(t(it.first,13f,white,true)); b.addView(t(it.second,11f,muted).apply { setPadding(0,dp(3),0,dp(10)) }) }
   put(c,b); content.addView(c); content.addView(btn("OPEN MODELS & API KEYS",false) { screen("Models") },p(top=dp(10)))
  }
  private fun runTask() {
@@ -215,7 +215,7 @@ class MainActivity : AppCompatActivity() {
  }
  private fun appendEvent(e:ToolEvent) { val line="[ ${e.agent.uppercase()} ] ${e.kind}: ${e.detail}"+(e.exitCode?.let { " · EXIT $it" } ?: "")+(if(e.output.isBlank()) "" else "\n"+e.output.take(600)); events.add(line); runOnUiThread { if(::activityLog.isInitialized) activityLog.text=summary() } }
  private fun summary()=if(events.isEmpty()) "LIVE ACTIVITY\nNo agent actions yet." else "LIVE ACTIVITY · ${events.size} EVENTS\n\n"+events.takeLast(60).asReversed().joinToString("\n\n")
- private fun sharedModel():String { val saved=prefs.getString("shared_model","nvidia/nemotron-3-super-120b-a12b:free") ?: "nvidia/nemotron-3-super-120b-a12b:free"; val current=if(::model.isInitialized) model.text.toString().trim() else saved; return when { current.isBlank() || current=="openrouter/free" -> "nvidia/nemotron-3-super-120b-a12b:free"; else -> current } }
+ private fun sharedModel():String { val saved=prefs.getString("shared_model","nvidia/nemotron-3-ultra-550b-a55b:free") ?: "nvidia/nemotron-3-ultra-550b-a55b:free"; val current=if(::model.isInitialized) model.text.toString().trim() else saved; return when { current.isBlank() || current=="openrouter/free" || current=="nvidia/nemotron-3-super-120b-a12b" -> "nvidia/nemotron-3-ultra-550b-a55b:free"; else -> current } }
  private fun saveConfig() { prefs.edit().putString("shared_model",sharedModel()).apply(); for(i in 1..5) fields[i]?.let { vault.put(i,it.text.toString().trim()) }; if(::status.isInitialized) status.text="CONFIGURATION SAVED · ${vault.configuredSlots().size}/5 KEYS"; toast("Configuration saved") }
  private fun agentRow(n:String,ic:String,d:String) { val c=card(); val r=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; r.addView(t(ic,24f,green,true),LinearLayout.LayoutParams(dp(42),-2)); val info=col(); info.addView(t(n,14f,white,true)); info.addView(t(d,11f,muted)); info.addView(t("SHARED FREE MODEL",9f,green,true)); r.addView(info); put(c,r); content.addView(c,p(bottom=dp(8))) }
  private fun stat(row:LinearLayout,v:String,l:String) { val c=card(); val b=col(); b.addView(t(v,22f,green,true)); b.addView(t(l,10f,muted)); put(c,b); row.addView(c,LinearLayout.LayoutParams(0,-2,1f).apply { rightMargin=dp(6) }) }
