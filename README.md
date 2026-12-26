@@ -62,3 +62,8 @@ The specialists can now call a limited set of real file and command tools inside
 ## Security
 
 Keys are encrypted at rest using AES-GCM and an Android Keystore-managed key. Network calls use HTTPS. This initial build does not yet implement app lock, diagnostic export, or granular per-agent capability permissions.
+
+
+## Download the app
+
+Open the repository's [Releases](https://github.com/dikonwashere-lang/KyroX_AGENT/releases) page and download **KyroX_AGENT-debug.apk** from the latest successful release. Pull-request builds do not publish releases; only successful builds from pushes to `main` do. The release also includes the exact source ZIP and SHA-256 checksum file for reproducibility.
