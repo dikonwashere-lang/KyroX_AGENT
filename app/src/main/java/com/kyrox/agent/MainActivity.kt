@@ -1,5 +1,7 @@
 package com.kyrox.agent
 
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -18,6 +20,8 @@ import com.kyrox.agent.runtime.WorkspaceTools
 import com.kyrox.agent.runtime.ToolEvent
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
  private lateinit var vault:KeyVault
@@ -36,7 +40,7 @@ class MainActivity : AppCompatActivity() {
  private val green=Color.rgb(117,224,99); private val bg=Color.rgb(8,13,11)
  private val panel=Color.rgb(17,25,21); private val muted=Color.rgb(151,169,157)
  private val white=Color.rgb(235,242,237); private val border=Color.rgb(39,57,46)
- private val workspace by lazy { WorkspaceTools(File(filesDir,"kyrox-workspace")) }
+ private fun workspace()=WorkspaceTools(File(filesDir,"kyrox-workspace"),if(prefs.getBoolean("termux_enabled",false)) TermuxShell(this) else null)
  private val agents=listOf(Triple("Supervisor","◎","Planning · orchestration · final review"),Triple("Builder","⌘","Code and implementation"),Triple("Backend","◈","APIs · data · logic"),Triple("Designer","✳","UI · user experience"),Triple("QA Engineer","✓","Testing · review"))
  override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); vault=KeyVault(getSharedPreferences("secure_keys",MODE_PRIVATE)); shell(); screen("Overview") }
 
@@ -88,7 +92,7 @@ class MainActivity : AppCompatActivity() {
   activityLog=t(summary(),12f,muted); val log=card(); put(log,activityLog); content.addView(log,p(bottom=dp(10)))
   result=t("Workspace ready. Start a mission to see the Supervisor plan, specialist reports and final review.",13f,white)
   val out=card(); put(out,result); content.addView(out)
-  content.addView(t("Linux / proot runtime and browser automation are not enabled in this build. Commands use the restricted workspace toolset.",10f,muted).apply { setPadding(0,dp(14),0,0) })
+  content.addView(t("Linux / proot runtime and browser automation are not enabled in this build. Enable the Termux integration to give agents a real Termux shell.",10f,muted).apply { setPadding(0,dp(14),0,0) })
  }
  private fun agentsScreen() {
   section("FIVE AGENTS · ONE MODEL","The workforce")
@@ -103,17 +107,32 @@ class MainActivity : AppCompatActivity() {
   files.forEach { file -> val c=card(); val row=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; val rel=file.relativeTo(dir).path; val name=col(); name.addView(t(rel,13f,white,true)); name.addView(t("${file.length()} bytes",10f,muted)); row.addView(name,LinearLayout.LayoutParams(0,-2,1f)); row.addView(btn("OPEN",false) { val body=card(); put(body,t(runCatching { file.readText().take(12000) }.getOrDefault("Unable to read file"),11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(body,0,p(bottom=dp(10))) }); put(c,row); content.addView(c,p(bottom=dp(8))) }
  }
  private fun terminalScreen() {
-  section("RESTRICTED SHELL","Workspace terminal")
-  content.addView(t("App-private workspace only. Allowed: pwd, ls, cat, find, wc, head, tail, mkdir, touch. This is not Termux or a full Linux shell.",12f,muted).apply { setPadding(0,0,0,dp(12)) })
-  val command=input("e.g. ls").apply { setSingleLine(true); typeface=Typeface.MONOSPACE }; content.addView(command,p(bottom=dp(8)))
-  content.addView(btn("RUN COMMAND",true) {
-   val cmd=command.text.toString().trim()
-   if(cmd.isBlank()) { command.error="Enter a command"; return@btn }
-   val output=workspace.execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { appendEvent(it) }
-   val c=card(); put(c,t("$ $cmd\n\n$output",11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(c,p(top=dp(10)))
-  })
- }
- private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
+   section("TERMUX INTEGRATION","Real Linux development shell")
+   val enabled=CheckBox(this).apply { text="Enable full Termux shell for all agents"; setTextColor(white); buttonTintList=android.content.res.ColorStateList.valueOf(green); isChecked=prefs.getBoolean("termux_enabled",false) }
+   content.addView(enabled,p(bottom=dp(8)))
+   content.addView(t("When enabled, agent shell commands run as your normal Termux user in ~/kyrox-workspace. Python, pip, Git, Node.js, compilers and installed packages are available. This is not Android root access.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
+   val setup=card(); val sb=col()
+   sb.addView(t("ONE-TIME SETUP",11f,green,true))
+   sb.addView(t("1. Install the official Termux app.\n2. Open Termux and run:\n\n mkdir -p ~/kyrox-workspace\n\n3. Edit ~/.termux/termux.properties and add:\n\n allow-external-apps = true\n\n4. Restart Termux.\n5. In Android Settings → Apps → KyroX Agent → Permissions, allow “Run commands in Termux environment”.\n6. Return here and enable the switch.",12f,white).apply { typeface=Typeface.MONOSPACE; setPadding(0,dp(8),0,0) })
+   sb.addView(btn("OPEN KYROX APP PERMISSIONS",false) { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:" + packageName))) },p(top=dp(10)))
+   put(setup,sb); content.addView(setup,p(bottom=dp(12)))
+   enabled.setOnCheckedChangeListener { _,checked ->
+    prefs.edit().putBoolean("termux_enabled",checked).apply()
+    toast(if(checked) "Termux shell enabled for new missions" else "Restricted shell restored")
+   }
+   val command=input("e.g. python --version").apply { setSingleLine(true); typeface=Typeface.MONOSPACE }; content.addView(command,p(bottom=dp(8)))
+   content.addView(btn("RUN COMMAND",true) {
+    val cmd=command.text.toString().trim()
+    if(cmd.isBlank()) { command.error="Enter a command"; return@btn }
+    val outputCard=card(); val outputText=t("Running…",11f,white).apply { typeface=Typeface.MONOSPACE }; put(outputCard,outputText); content.addView(outputCard,p(top=dp(10)))
+    lifecycleScope.launch {
+     val output=withContext(Dispatchers.IO) { workspace().execute("terminal",org.json.JSONObject().put("tool","run_command").put("command",cmd)) { event -> runOnUiThread { appendEvent(event) } } }
+     outputText.text="$ $cmd\n\n$output"
+    }
+   })
+   content.addView(t("Termux commands execute in ~/kyrox-workspace when enabled.",10f,green,true),p(top=dp(10)))
+  }
+private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
  private fun modelsScreen() {
   section("OPENROUTER CONFIGURATION","One shared free model")
   val c=card(); val b=col(); b.addView(t("SHARED MODEL ID",10f,green,true))
@@ -137,7 +156,7 @@ class MainActivity : AppCompatActivity() {
   lifecycleScope.launch {
    try {
     val slots=mapOf("supervisor" to 1,"implementation" to 2,"backend" to 3,"ux" to 4,"quality" to 5)
-    val output=Workforce(client).execute(prompt,keyFor={ role -> val wanted=slots[role] ?: 1; val slot=if(vault.get(wanted).isNullOrBlank()) 1 else wanted; slot to (vault.get(slot) ?: error("Missing Supervisor key")) },modelFor={ shared },tools=workspace,progress={ msg -> runOnUiThread { status.text=msg.uppercase() } },onToolEvent={ appendEvent(it) })
+    val output=Workforce(client).execute(prompt,keyFor={ role -> val wanted=slots[role] ?: 1; val slot=if(vault.get(wanted).isNullOrBlank()) 1 else wanted; slot to (vault.get(slot) ?: error("Missing Supervisor key")) },modelFor={ shared },tools=workspace(),progress={ msg -> runOnUiThread { status.text=msg.uppercase() } },onToolEvent={ appendEvent(it) })
     result.text=output; status.text="MISSION COMPLETE · REVIEW TEAM OUTPUT"
    } catch(e:Exception) { status.text="MISSION FAILED"; result.text="Check your OpenRouter key, model ID and connection.\n\n${e.message ?: "Unknown error"}" }
    finally { runButton.isEnabled=true }
