@@ -51,7 +51,7 @@ Default candidate: `nvidia/nemotron-3-super-120b-a12b`. Availability, pricing, r
 This is the first compilable app foundation, not yet the complete acceptance scope in the product specification. The following remain to be implemented and verified in later iterations:
 
 - Downloadable, checksum-verified Linux rootfs and isolated proot runtime.
-- Managed shell with process control, filesystem boundaries, and resource limits.
+- Full Termux/proot managed Linux shell with broader process control and enforceable resource limits (the current build only has a restricted Android command runner).
 - In-app browser with scoped automation and configured search integration.
 - Durable Room/database-backed runs, task history, event log, pause/resume, cancellation, and background WorkManager execution.
 - Per-agent model/key mapping UI, usage budgets, streaming, fallback routing, and full settings center.
