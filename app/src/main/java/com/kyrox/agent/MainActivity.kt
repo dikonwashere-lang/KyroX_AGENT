@@ -66,8 +66,7 @@ class MainActivity : AppCompatActivity() {
 
         val hero = card()
         val heroBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        heroBody.addView(txt("One mission.
-Five minds. One result.", 27f, white, true))
+        heroBody.addView(txt("One mission.\nFive minds. One result.", 27f, white, true))
         heroBody.addView(txt("A Supervisor coordinates four specialists to plan, execute and review your work.", 14f, muted).apply { setPadding(0, dp(8), 0, dp(15)) })
         val badges = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         badges.addView(pill("1 SUPERVISOR"))
@@ -120,13 +119,10 @@ Five minds. One result.", 27f, white, true))
 
         section(page, "04", "MISSION CONTROL", "Plans · agent reports · final review")
         val output = card()
-        result = txt("Your workspace is ready.
-
-Describe a mission above and the Supervisor will coordinate all four specialists. Their reports and the final review will appear here.", 14f, muted)
+        result = txt("Your workspace is ready.\n\nDescribe a mission above and the Supervisor will coordinate all four specialists. Their reports and the final review will appear here.", 14f, muted)
         put(output, result)
         page.addView(output, params(bottom = 20))
-        page.addView(txt("KYROX AGENT  •  CLOUD WORKFORCE BUILD
-Linux runtime and browser automation are still in development.", 11f, muted))
+        page.addView(txt("KYROX AGENT  •  CLOUD WORKFORCE BUILD\nLinux runtime and browser automation are still in development.", 11f, muted))
         setContentView(scroll)
     }
 
@@ -218,9 +214,7 @@ Linux runtime and browser automation are still in development.", 11f, muted))
                 status.text = "MISSION COMPLETE  •  REVIEW TEAM OUTPUT"
             } catch (e: Exception) {
                 status.text = "MISSION FAILED  •  ${e.message ?: "UNKNOWN ERROR"}"
-                result.text = "Check your API key, model ID and network connection.
-
-${e.message ?: "Unknown error"}"
+                result.text = "Check your API key, model ID and network connection.\n\n${e.message ?: "Unknown error"}"
             } finally { runButton.isEnabled = true }
         }
     }
