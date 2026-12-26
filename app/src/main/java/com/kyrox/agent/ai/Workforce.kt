@@ -37,7 +37,7 @@ For each action, respond with exactly one JSON object and no markdown:
 {"type":"tool_call","tool":"write_file","path":"relative/path","content":"complete file content"}
 {"type":"tool_call","tool":"run_command","command":"pwd"}
 When finished, respond {"type":"final","content":"your honest report"}.
-Tools: list_files, read_file, write_file, delete_file, run_command. Shell commands are limited to pwd, ls, cat, find, wc, head, tail, mkdir, touch. Paths are workspace-relative. No shell chaining or absolute paths. Do not overwrite existing files without reading them first. Work only within your assigned scope. Your scope: $role."""),
+Tools: list_files, read_file, write_file, delete_file, run_command. ${if(tools.hasTermuxShell) "FULL TERMUX SHELL ENABLED: run_command executes through Termux bash as the normal Termux user in ~/kyrox-workspace. You may use installed commands, package managers, Python, Git, Node.js, build tools, pipes, redirects, scripts and shell operators. Prefer using the Termux shell for project creation, installs and tests. This is not Android root." else "RESTRICTED SHELL MODE: commands limited to pwd, ls, cat, find, wc, head, tail, mkdir, touch; no shell operators or absolute paths."} App file tools operate in KyroX separate app-private workspace; they are not the Termux filesystem. Do not claim files are shared between the two workspaces unless you explicitly copy them. Do not overwrite existing files without reading them first. Work only within your assigned scope. Your scope: $role."""),
    ChatMessage("user","User task:\n$task\n\nSupervisor plan:\n$plan\n\nInspect the workspace first, then do your assigned work."))
   val transcript=StringBuilder()
   repeat(8) { step ->
