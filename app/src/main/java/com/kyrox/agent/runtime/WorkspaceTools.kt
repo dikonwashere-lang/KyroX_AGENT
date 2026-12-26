@@ -7,8 +7,8 @@ import java.util.concurrent.TimeUnit
 
 data class ToolEvent(val agent: String, val kind: String, val detail: String, val output: String = "", val exitCode: Int? = null)
 
-class WorkspaceTools(private val root: File, private val termux: TermuxShell? = null, private val sharedFolder: SharedFolderStorage? = null) {
-    val hasTermuxShell: Boolean get() = termux != null
+class WorkspaceTools(private val root: File, private val linux: ProotLinuxRuntime? = null, private val sharedFolder: SharedFolderStorage? = null) {
+    val hasLinuxRuntime: Boolean get() = linux?.isInstalled() == true
     val hasSharedFolder: Boolean get() = sharedFolder != null
     init { if (!root.exists()) root.mkdirs(); require(root.isDirectory) { "Workspace is not a directory" } }
 
@@ -68,26 +68,10 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
     }
 
     private fun runCommand(agent: String, line: String, emit: (ToolEvent) -> Unit): String {
-        require(sharedFolder == null || termux != null) { "Enable the Termux shell to run commands inside the connected phone folder" }
-        if (termux != null) return termux.execute(agent, line, emit)
-        val args = splitArgs(line)
-        require(args.isNotEmpty()) { "Empty command" }
-        val allowed = setOf("pwd", "ls", "cat", "find", "wc", "head", "tail", "mkdir", "touch")
-        require(args.first() in allowed) { "Command '${args.first()}' is not enabled in the sandbox" }
-        require(args.drop(1).none { it.contains("..") || it.startsWith("/") || it.any { c -> c in ";|&`$><" } }) {
-            "Absolute paths, parent traversal and shell operators are blocked"
+        check(linux != null && linux.isInstalled()) {
+            "KyroX Linux is not installed. Open Terminal and install the built-in Ubuntu environment first."
         }
-        val binary = if (args.first() == "pwd") "/system/bin/pwd" else "/system/bin/${args.first()}"
-        emit(ToolEvent(agent, "COMMAND", line, "Running in task workspace…"))
-        val started = System.currentTimeMillis()
-        val process = ProcessBuilder(listOf(binary) + args.drop(1)).directory(root).redirectErrorStream(true).start()
-        if (!process.waitFor(20, TimeUnit.SECONDS)) {
-            process.destroyForcibly(); throw IllegalStateException("Command timed out after 20 seconds")
-        }
-        val output = process.inputStream.bufferedReader().use { it.readText() }.take(20_000)
-        val code = process.exitValue()
-        emit(ToolEvent(agent, "COMMAND", line, output.ifBlank { "(no output)" }, code))
-        return "exit_code=$code, duration_ms=${System.currentTimeMillis() - started}\n$output"
+        return linux.execute(agent, line, emit)
     }
 
     private fun buildDiff(before: String, after: String): String {
