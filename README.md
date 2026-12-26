@@ -10,7 +10,7 @@ Native Kotlin Android app for a personal multi-agent AI workforce.
 - Supervisor planning, four parallel specialist work packages, and final Supervisor synthesis.
 - Live agent activity feed with tool requests, shell command output/exit codes, and file create/edit events.
 - App-private shared task workspace with path traversal protection and bounded file reads/writes.
-- Restricted Android command runner (pwd, ls, cat, find, wc, head, tail, mkdir, touch); commands run without a shell interpreter and cannot use shell chaining or absolute paths.
+- Optional full Termux shell bridge using Termux RUN_COMMAND, with command output and exit-code callbacks. Runs as the normal Termux app user, never Android root. Restricted Android shell remains the default until explicitly enabled.
 - Configurable OpenRouter model ID (default candidate: `nvidia/nemotron-3-super-120b-a12b`).
 - GitHub Actions workflow builds a debug APK and a ZIP containing the complete committed source.
 
@@ -46,7 +46,7 @@ The app never includes API credentials in source code. Do not commit keys or sha
 
 Default candidate: `nvidia/nemotron-3-super-120b-a12b`. Availability, pricing, rate limits, and context limits are controlled by OpenRouter and the selected provider. Choose another model ID in the app if your account cannot access this model.
 
-## Current scope and limitations
+## Termux shell setup\n\n1. Install the official Termux app (version 0.109 or newer recommended).\n2. In Termux, create the workspace: `mkdir -p ~/kyrox-workspace`.\n3. Add `allow-external-apps = true` to `~/.termux/termux.properties`, then restart Termux.\n4. In Android Settings → Apps → KyroX Agent → Permissions, grant “Run commands in Termux environment”.\n5. In KyroX Agent → Terminal, enable “full Termux shell for all agents”.\n\nCommands execute through Termux bash in `~/kyrox-workspace`; Python, pip, Git, Node.js and other packages are available if installed in Termux. This is the regular Termux Linux user, not Android root. The app-private Files tab and its file tools are still a separate workspace in this build; shell-created Termux files are not automatically mirrored there.\n\n## Current scope and limitations
 
 This is the first compilable app foundation, not yet the complete acceptance scope in the product specification. The following remain to be implemented and verified in later iterations:
 
