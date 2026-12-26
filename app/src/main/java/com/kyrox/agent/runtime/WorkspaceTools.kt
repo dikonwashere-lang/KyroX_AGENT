@@ -44,7 +44,8 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
         "TOOL ERROR: ${e.message ?: "Unknown error"}"
     }
 
-    private fun runCommand(agent: String, line: String, emit: (ToolEvent) -> Unit): String {\n        if (termux != null) return termux.execute(agent, line, emit)
+    private fun runCommand(agent: String, line: String, emit: (ToolEvent) -> Unit): String {
+        if (termux != null) return termux.execute(agent, line, emit)
         val args = splitArgs(line)
         require(args.isNotEmpty()) { "Empty command" }
         val allowed = setOf("pwd", "ls", "cat", "find", "wc", "head", "tail", "mkdir", "touch")
