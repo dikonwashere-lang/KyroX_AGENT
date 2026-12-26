@@ -16,31 +16,47 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
         when (request.optString("tool")) {
             "web_search" -> WebSearchClient().search(request.getString("query"), request.optInt("limit", 6)).also { emit(ToolEvent(agent, "WEB SEARCH", request.getString("query"), it.take(12000))) }
             "list_files" -> {
-                val dir = resolve(request.optString("path", "."))
-                val output = dir.listFiles()?.sortedBy { it.name }?.joinToString("\n") {
-                    (if (it.isDirectory) "DIR  " else "FILE ") + it.name + if (it.isFile) "  (${it.length()} bytes)" else ""
-                } ?: "(empty directory)"
-                emit(ToolEvent(agent, "LIST", relative(dir), output)); output
+                val path = request.optString("path", ".")
+                val output = if (sharedFolder != null) {
+                    sharedFolder.list(path).joinToString("\n") {
+                        (if (it.directory) "DIR  " else "FILE ") + it.name + if (it.directory) "" else "  (${it.size} bytes)"
+                    }.ifBlank { "(empty directory)" }
+                } else {
+                    val dir = resolve(path)
+                    dir.listFiles()?.sortedBy { it.name }?.joinToString("\n") {
+                        (if (it.isDirectory) "DIR  " else "FILE ") + it.name + if (it.isFile) "  (${it.length()} bytes)" else ""
+                    } ?: "(empty directory)"
+                }
+                emit(ToolEvent(agent, "LIST", path, output)); output
             }
             "read_file" -> {
                 val path = request.getString("path")
-                if (sharedFolder != null) sharedFolder.read(path).also { emit(ToolEvent(agent, "READ", path, "Read ${it.length} characters")) }
-                else {
+                if (sharedFolder != null) sharedFolder.read(path).also {
+                    emit(ToolEvent(agent, "READ", path, "Read ${it.length} characters"))
+                } else {
                     val file = resolve(path)
                     require(file.isFile && file.length() <= 512_000) { "File missing or exceeds 512 KB read limit" }
                     file.readText().also { emit(ToolEvent(agent, "READ", relative(file), "Read ${file.length()} bytes")) }
                 }
             }
             "write_file" -> {
-                val file = resolve(request.getString("path"))
-                val before = if (file.isFile) file.readText() else ""
+                val path = request.getString("path")
                 val data = request.getString("content")
-                require(data.toByteArray().size <= 512_000) { "File exceeds 512 KB write limit" }
-                file.parentFile?.mkdirs(); file.writeText(data)
-                val diff = buildDiff(before, data)
-                emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", relative(file),
-                    "Saved ${data.length} characters; previous version ${before.length} characters\n$diff"))
-                "Saved ${relative(file)}"
+                if (sharedFolder != null) {
+                    val before = runCatching { sharedFolder.read(path) }.getOrDefault("")
+                    val saved = sharedFolder.write(path, data)
+                    emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", path, "$saved\n${buildDiff(before, data)}"))
+                    saved
+                } else {
+                    val file = resolve(path)
+                    val before = if (file.isFile) file.readText() else ""
+                    require(data.toByteArray().size <= 512_000) { "File exceeds 512 KB write limit" }
+                    file.parentFile?.mkdirs(); file.writeText(data)
+                    val diff = buildDiff(before, data)
+                    emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", relative(file),
+                        "Saved ${data.length} characters; previous version ${before.length} characters\n$diff"))
+                    "Saved ${relative(file)}"
+                }
             }
             "run_command" -> runCommand(agent, request.getString("command"), emit)
             else -> throw IllegalArgumentException("Unsupported tool: ${request.optString("tool")}")
