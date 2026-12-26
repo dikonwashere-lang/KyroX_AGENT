@@ -67,7 +67,6 @@ For each action, respond with exactly one JSON object and no markdown:
 {"type":"tool_call","tool":"list_files","path":"."}
 {"type":"tool_call","tool":"read_file","path":"relative/path"}
 {"type":"tool_call","tool":"write_file","path":"relative/path","content":"complete file content"}
-{"type":"tool_call","tool":"delete_file","path":"relative/path"}
 {"type":"tool_call","tool":"run_command","command":"pwd"}
 When finished, respond {"type":"final","content":"your honest report"}.
 Tools: list_files, read_file, write_file, delete_file, run_command.
