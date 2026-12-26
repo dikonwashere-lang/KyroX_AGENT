@@ -145,16 +145,16 @@ class MainActivity : AppCompatActivity() {
         cardElevation = 0f
         strokeWidth = dp(1)
         setStrokeColor(Color.rgb(39, 57, 46))
-        addView(LinearLayout(this@MainActivity).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) })
+        addView(LinearLayout(this@MainActivity).apply {\n            orientation = LinearLayout.VERTICAL\n            setPadding(dp(16), dp(16), dp(16), dp(16))\n        }, android.widget.FrameLayout.LayoutParams(-1, -2))
     }
     private fun put(card: MaterialCardView, view: View) { (card.getChildAt(0) as LinearLayout).addView(view) }
     private fun txt(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color)
+        text = value; textSize = size; setTextColor(color); includeFontPadding = false
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setLineSpacing(dp(2).toFloat(), 1f)
     }
     private fun input(hintText: String) = EditText(this).apply {
-        hint = hintText; setHintTextColor(muted); setTextColor(white); textSize = 14f
+        hint = hintText; setHintTextColor(muted); setTextColor(white); textSize = 14f\n        setSingleLine(false); maxLines = 8
         background = GradientDrawable().apply {
             setColor(Color.rgb(10, 17, 13)); cornerRadius = dp(12).toFloat()
             setStroke(dp(1), Color.rgb(48, 70, 55))
