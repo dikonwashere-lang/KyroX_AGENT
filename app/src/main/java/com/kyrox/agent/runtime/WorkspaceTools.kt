@@ -44,7 +44,7 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
                 val path = request.getString("path")
                 val data = request.getString("content")
                 if (sharedFolder != null) {
-                    val before = runCatching { sharedFolder.read(path) }.getOrDefault("")
+                    val before = runCatching { sharedFolder?.read(path) }.getOrNull().orEmpty()
                     val saved = sharedFolder.write(path, data)
                     emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", path, "$saved\n${buildDiff(before, data)}"))
                     saved
