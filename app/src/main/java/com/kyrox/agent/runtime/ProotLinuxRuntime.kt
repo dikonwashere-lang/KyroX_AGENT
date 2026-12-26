@@ -139,7 +139,8 @@ class ProotLinuxRuntime(context: Context) {
 
     private fun prepareLibraries() {
         libDir.mkdirs()
-        listOf("libtalloc.so" to "libtalloc.so.2").forEach { (source, target) ->
+        File(app.cacheDir, "proot-tmp").mkdirs()
+        listOf("libtalloc.so" to "libtalloc.so.2", "libandroid-shmem.so" to "libandroid-shmem.so").forEach { (source, target) ->
             val link = File(libDir, target)
             if (!link.exists()) {
                 val native = File(nativeDir, source)
@@ -170,7 +171,7 @@ class ProotLinuxRuntime(context: Context) {
                             target.parentFile?.mkdirs()
                             val link = File(destination, entry.linkName).canonicalFile
                             check(link.path.startsWith(destination.canonicalPath + File.separator)) { "Unsafe hardlink in rootfs" }
-                            check(android.system.Os.link(link.absolutePath, target.absolutePath) == 0) { "Cannot create rootfs hardlink" }
+                            android.system.Os.link(link.absolutePath, target.absolutePath)
                         }
                         entry.isFile -> {
                             target.parentFile?.mkdirs()
