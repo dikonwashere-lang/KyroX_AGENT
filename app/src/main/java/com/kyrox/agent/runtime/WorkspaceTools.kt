@@ -61,7 +61,7 @@ class WorkspaceTools(private val root: File) {
         val output = process.inputStream.bufferedReader().use { it.readText() }.take(20_000)
         val code = process.exitValue()
         emit(ToolEvent(agent, "COMMAND", line, output.ifBlank { "(no output)" }, code))
-        "exit_code=$code, duration_ms=${System.currentTimeMillis() - started}\n$output"
+        return "exit_code=$code, duration_ms=${System.currentTimeMillis() - started}\n$output"
     }
 
     private fun buildDiff(before: String, after: String): String {
