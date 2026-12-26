@@ -68,6 +68,7 @@ class ProotLinuxRuntime(context: Context) {
             File(staging, "proc").mkdirs()
             File(staging, "sys").mkdirs()
             File(staging, "workspace").mkdirs()
+            File(staging, "etc/resolv.conf").apply { delete(); parentFile?.mkdirs(); writeText("nameserver 1.1.1.1\\nnameserver 8.8.8.8\\n") }
             val old = File(app.filesDir, "linux/ubuntu-rootfs.previous")
             old.deleteRecursively()
             if (rootfs.exists()) check(rootfs.renameTo(old)) { "Cannot move existing Linux environment" }
@@ -178,6 +179,7 @@ class ProotLinuxRuntime(context: Context) {
                             FileOutputStream(target).use { out -> tar.copyTo(out) }
                             runCatching { target.setReadable(entry.mode and 0b100100100 != 0, false) }
                             runCatching { target.setWritable(entry.mode and 0b010010010 != 0, false) }
+                            runCatching { target.setExecutable(entry.mode and 0b001001001 != 0, false) }
                         }
                     }
                 }
