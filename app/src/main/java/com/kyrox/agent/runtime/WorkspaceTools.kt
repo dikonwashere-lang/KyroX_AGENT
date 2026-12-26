@@ -1,6 +1,7 @@
 package com.kyrox.agent.runtime
 
 import org.json.JSONObject
+import com.kyrox.agent.ai.WebSearchClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -13,6 +14,7 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
     @Synchronized
     fun execute(agent: String, request: JSONObject, emit: (ToolEvent) -> Unit): String = try {
         when (request.optString("tool")) {
+            "web_search" -> WebSearchClient().search(request.getString("query"), request.optInt("limit", 6)).also { emit(ToolEvent(agent, "WEB SEARCH", request.getString("query"), it.take(12000))) }
             "list_files" -> {
                 val dir = resolve(request.optString("path", "."))
                 val output = dir.listFiles()?.sortedBy { it.name }?.joinToString("\n") {
