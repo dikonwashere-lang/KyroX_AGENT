@@ -37,7 +37,7 @@ class ProotLinuxRuntime(context: Context) {
             "KyroX PRoot engine is missing from this APK. Rebuild with the bundled ARM64 runtime."
         }
         val archiveName = "ubuntu-base-24.04.4-base-arm64.tar.gz"
-        val base = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release"
+        val base = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04.4/release"
         val checksumText = http.newCall(Request.Builder().url("$base/SHA256SUMS").build()).execute().use {
             if (!it.isSuccessful) error("Ubuntu checksum manifest HTTP ${it.code}")
             it.body?.string().orEmpty()
