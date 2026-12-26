@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -19,6 +20,7 @@ import com.kyrox.agent.security.KeyVault
 import com.kyrox.agent.runtime.WorkspaceTools
 import com.kyrox.agent.runtime.ToolEvent
 import com.kyrox.agent.runtime.TermuxShell
+import com.kyrox.agent.runtime.SharedFolderStorage
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,18 @@ class MainActivity : AppCompatActivity() {
  private val green=Color.rgb(117,224,99); private val bg=Color.rgb(8,13,11)
  private val panel=Color.rgb(17,25,21); private val muted=Color.rgb(151,169,157)
  private val white=Color.rgb(235,242,237); private val border=Color.rgb(39,57,46)
- private fun workspace()=WorkspaceTools(File(filesDir,"kyrox-workspace"),if(prefs.getBoolean("termux_enabled",false)) TermuxShell(this) else null)
+ private var filesPath="."
+ private val folderPicker=registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+  if(uri!=null) {
+   runCatching { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+   prefs.edit().putString("shared_folder_uri",uri.toString()).apply()
+   filesPath="."
+   toast("Phone folder connected to KyroX")
+   screen("Files")
+  }
+ }
+ private fun sharedFolder():SharedFolderStorage? = prefs.getString("shared_folder_uri",null)?.let { runCatching { SharedFolderStorage(this,Uri.parse(it)) }.getOrNull() }
+ private fun workspace()=WorkspaceTools(File(filesDir,"kyrox-workspace"),if(prefs.getBoolean("termux_enabled",false)) TermuxShell(this) else null,sharedFolder())
  private val agents=listOf(Triple("Supervisor","◎","Planning · orchestration · final review"),Triple("Builder","⌘","Code and implementation"),Triple("Backend","◈","APIs · data · logic"),Triple("Designer","✳","UI · user experience"),Triple("QA Engineer","✓","Testing · review"))
  override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); vault=KeyVault(getSharedPreferences("secure_keys",MODE_PRIVATE)); shell(); screen("Overview") }
 
@@ -101,11 +114,35 @@ class MainActivity : AppCompatActivity() {
   agents.forEachIndexed { i,a -> val c=card(); val b=col(); val r=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; r.addView(t(a.second,26f,green,true),LinearLayout.LayoutParams(dp(44),-2)); val info=col(); info.addView(t(a.first,16f,white,true)); info.addView(t(a.third,11f,muted)); r.addView(info,LinearLayout.LayoutParams(0,-2,1f)); r.addView(pill(if(i==0) "SUPERVISOR" else "SPECIALIST")); b.addView(r); b.addView(divider()); b.addView(t("SHARED MODEL · ${sharedModel()}",11f,green,true)); put(c,b); content.addView(c,p(bottom=dp(9))) }
  }
  private fun filesScreen() {
-  section("PROJECT WORKSPACE","Files and changes")
-  val dir=File(filesDir,"kyrox-workspace")
-  val files=dir.walkTopDown().filter { it.isFile }.take(100).toList()
-  if(files.isEmpty()) content.addView(t("No project files yet. Agent-created files will appear here.",13f,muted))
-  files.forEach { file -> val c=card(); val row=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }; val rel=file.relativeTo(dir).path; val name=col(); name.addView(t(rel,13f,white,true)); name.addView(t("${file.length()} bytes",10f,muted)); row.addView(name,LinearLayout.LayoutParams(0,-2,1f)); row.addView(btn("OPEN",false) { val body=card(); put(body,t(runCatching { file.readText().take(12000) }.getOrDefault("Unable to read file"),11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(body,0,p(bottom=dp(10))) }); put(c,row); content.addView(c,p(bottom=dp(8))) }
+  section("PHONE WORKSPACE","Files shared with your agents")
+  val storage=sharedFolder()
+  val connected=storage!=null
+  content.addView(t(if(connected) "Connected folder · Agents can read and edit these files directly. Termux commands use the matching ~/storage/shared/KyroX directory." else "Connect your Android Internal storage/KyroX folder. Once connected, the Files tab and agent file tools use that same folder.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
+  content.addView(btn(if(connected) "CHANGE SHARED PHONE FOLDER" else "＋  CONNECT PHONE FOLDER",true) { folderPicker.launch(null) },p(bottom=dp(12)))
+  if(storage!=null) {
+   if(filesPath!=".") content.addView(btn("←  PARENT FOLDER",false) { filesPath=filesPath.substringBeforeLast('/',""); if(filesPath.isBlank()) filesPath="."; screen("Files") },p(bottom=dp(10)))
+   content.addView(t("PHONE STORAGE / $filesPath",10f,green,true),p(bottom=dp(8)))
+   val entries=runCatching { storage.list(filesPath) }.getOrElse {
+    content.addView(t("Unable to list folder: ${it.message}",12f,Color.RED)); emptyList()
+   }
+   if(entries.isEmpty()) content.addView(t("This folder is empty.",13f,muted))
+   entries.forEach { entry ->
+    val c=card(); val row=LinearLayout(this).apply { orientation=0; gravity=Gravity.CENTER_VERTICAL }
+    val info=col(); info.addView(t((if(entry.directory) "▰  " else "▤  ")+entry.name,13f,white,true)); info.addView(t(if(entry.directory) "Folder" else "${entry.size} bytes",10f,muted))
+    row.addView(info,LinearLayout.LayoutParams(0,-2,1f))
+    row.addView(btn(if(entry.directory) "OPEN" else "VIEW",false) {
+     if(entry.directory) { filesPath=entry.path; screen("Files") }
+     else { val preview=runCatching { storage.read(entry.path).take(20000) }.getOrElse { "Unable to preview: ${it.message}" }; val box=card(); put(box,t(preview,11f,white).apply { typeface=Typeface.MONOSPACE }); content.addView(box,0,p(bottom=dp(10))) }
+    })
+    put(c,row); content.addView(c,p(bottom=dp(7)))
+   }
+  } else {
+   content.addView(t("After connecting the folder, your agents will use it for list_files, read_file and write_file. The Termux shell will use the matching shared folder for commands.",12f,muted))
+   val local=File(filesDir,"kyrox-workspace")
+   local.walkTopDown().filter { it.isFile }.take(50).forEach { file ->
+    content.addView(t(file.relativeTo(local).path,12f,white),p(bottom=dp(5)))
+   }
+  }
  }
  private fun terminalScreen() {
    section("TERMUX INTEGRATION","Real Linux development shell")
@@ -114,7 +151,7 @@ class MainActivity : AppCompatActivity() {
    content.addView(t("When enabled, agent shell commands run as your normal Termux user in ~/kyrox-workspace. Python, pip, Git, Node.js, compilers and installed packages are available. This is not Android root access.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
    val setup=card(); val sb=col()
    sb.addView(t("ONE-TIME SETUP",11f,green,true))
-   sb.addView(t("1. Install the official Termux app.\n2. Open Termux and run:\n\n mkdir -p ~/kyrox-workspace\n\n3. Edit ~/.termux/termux.properties and add:\n\n allow-external-apps = true\n\n4. Restart Termux.\n5. In Android Settings → Apps → KyroX Agent → Permissions, allow “Run commands in Termux environment”.\n6. Return here and enable the switch.",12f,white).apply { typeface=Typeface.MONOSPACE; setPadding(0,dp(8),0,0) })
+   sb.addView(t("1. Install the official Termux app.\n2. Open Termux and run:\n\n termux-setup-storage  # run once and allow storage permission\n mkdir -p ~/storage/shared/KyroX\n\n3. Edit ~/.termux/termux.properties and add:\n\n allow-external-apps = true\n\n4. Restart Termux.\n5. In Android Settings → Apps → KyroX Agent → Permissions, allow “Run commands in Termux environment”.\n6. Return here and enable the switch.",12f,white).apply { typeface=Typeface.MONOSPACE; setPadding(0,dp(8),0,0) })
    sb.addView(btn("OPEN KYROX APP PERMISSIONS",false) { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:" + packageName))) },p(top=dp(10)))
    put(setup,sb); content.addView(setup,p(bottom=dp(12)))
    enabled.setOnCheckedChangeListener { _,checked ->
@@ -131,7 +168,7 @@ class MainActivity : AppCompatActivity() {
      outputText.text="$ $cmd\n\n$output"
     }
    })
-   content.addView(t("Termux commands execute in ~/kyrox-workspace when enabled.",10f,green,true),p(top=dp(10)))
+   content.addView(t("Termux commands execute in ~/storage/shared/KyroX when enabled. Connect that same KyroX folder in the Files tab.",10f,green,true),p(top=dp(10)))
   }
 private fun activityScreen() { section("EXECUTION TRACE","Agent activity"); val c=card(); put(c,t(summary(),12f,white)); content.addView(c) }
  private fun modelsScreen() {
