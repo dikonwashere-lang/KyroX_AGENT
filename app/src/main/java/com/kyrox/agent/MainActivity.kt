@@ -14,6 +14,9 @@ import com.google.android.material.card.MaterialCardView
 import com.kyrox.agent.ai.OpenRouterClient
 import com.kyrox.agent.ai.Workforce
 import com.kyrox.agent.security.KeyVault
+import com.kyrox.agent.runtime.WorkspaceTools
+import com.kyrox.agent.runtime.ToolEvent
+import java.io.File
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -21,6 +24,8 @@ class MainActivity : AppCompatActivity() {
     private val client = OpenRouterClient()
     private lateinit var status: TextView
     private lateinit var result: TextView
+    private lateinit var activityLog: TextView
+    private val activityLines = mutableListOf<String>()
     private lateinit var task: EditText
     private lateinit var model: EditText
     private lateinit var runButton: MaterialButton
@@ -191,13 +196,13 @@ Linux runtime and browser automation are still in development.", 11f, muted))
         Toast.makeText(this, "Keys encrypted with Android Keystore", Toast.LENGTH_SHORT).show()
     }
 
-    private fun runTask() {
+    private fun appendActivity(event: ToolEvent) {\n        val line = buildString {\n            append("[${event.agent.uppercase()}] ${event.kind}: ${event.detail}")\n            if (event.exitCode != null) append("  •  EXIT ${event.exitCode}")\n            if (event.output.isNotBlank()) append("\\n${event.output.take(700)}")\n        }\n        activityLines.add(line)\n        activityLog.text = "LIVE ACTIVITY  •  ${activityLines.size} EVENTS\\n\\n" + activityLines.takeLast(35).joinToString("\\n\\n")\n    }\n\n    private fun runTask() {
         val prompt = task.text.toString().trim()
         if (prompt.isBlank()) { task.error = "Describe your mission first"; return }
         saveKeys()
         if (vault.get(1).isNullOrBlank()) { status.text = "ADD YOUR SUPERVISOR OPENROUTER KEY FIRST"; return }
         runButton.isEnabled = false
-        result.text = "Supervisor is preparing your mission…"
+        activityLines.clear()\n        activityLog.text = "LIVE ACTIVITY\\nWaiting for agent actions…"\n        result.text = "Supervisor is preparing your mission…"
         lifecycleScope.launch {
             try {
                 val slotMap = mapOf("supervisor" to 1, "implementation" to 2, "backend" to 3, "ux" to 4, "quality" to 5)
@@ -207,8 +212,7 @@ Linux runtime and browser automation are still in development.", 11f, muted))
                         val selected = if (!vault.get(wanted).isNullOrBlank()) wanted else 1
                         selected to (vault.get(selected) ?: error("Missing Supervisor API key"))
                     },
-                    modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },
-                    progress = { message -> runOnUiThread { status.text = message.uppercase() } })
+                    modelFor = { model.text.toString().trim().ifBlank { "nvidia/nemotron-3-super-120b-a12b" } },\n                    tools = WorkspaceTools(File(filesDir, "kyrox-workspace")),\n                    progress = { message -> runOnUiThread { status.text = message.uppercase() } },\n                    onToolEvent = { event -> runOnUiThread { appendActivity(event) } })
                 result.text = output
                 status.text = "MISSION COMPLETE  •  REVIEW TEAM OUTPUT"
             } catch (e: Exception) {
