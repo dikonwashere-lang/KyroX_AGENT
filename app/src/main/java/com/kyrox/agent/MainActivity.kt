@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
    section("TERMUX INTEGRATION","Real Linux development shell")
    val enabled=CheckBox(this).apply { text="Enable full Termux shell for all agents"; setTextColor(white); buttonTintList=android.content.res.ColorStateList.valueOf(green); isChecked=prefs.getBoolean("termux_enabled",false) }
    content.addView(enabled,p(bottom=dp(8)))
-   content.addView(t("When enabled, agent shell commands run as your normal Termux user in ~/kyrox-workspace. Python, pip, Git, Node.js, compilers and installed packages are available. This is not Android root access.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
+   content.addView(t("When enabled, agent shell commands run as your normal Termux user in ~/storage/shared/KyroX. Python, pip, Git, Node.js, compilers and installed packages are available. This is not Android root access.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
    val setup=card(); val sb=col()
    sb.addView(t("ONE-TIME SETUP",11f,green,true))
    sb.addView(t("1. Install the official Termux app.\n2. Open Termux and run:\n\n termux-setup-storage  # run once and allow storage permission\n mkdir -p ~/storage/shared/KyroX\n\n3. Edit ~/.termux/termux.properties and add:\n\n allow-external-apps = true\n\n4. Restart Termux.\n5. In Android Settings → Apps → KyroX Agent → Permissions, allow “Run commands in Termux environment”.\n6. Return here and enable the switch.",12f,white).apply { typeface=Typeface.MONOSPACE; setPadding(0,dp(8),0,0) })
