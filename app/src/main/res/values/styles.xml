@@ -3,7 +3,7 @@
         <item name="colorPrimary">#75E063</item>
         <item name="colorPrimaryVariant">#3B8D39</item>
         <item name="colorOnPrimary">#071008</item>
-        <item name="android:statusBarColor">#0B120E</item>
+        <item name="android:statusBarColor">#080D0B</item>
         <item name="android:navigationBarColor">#0B120E</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
