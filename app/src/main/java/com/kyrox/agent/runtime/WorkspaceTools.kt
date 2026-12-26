@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 
 data class ToolEvent(val agent: String, val kind: String, val detail: String, val output: String = "", val exitCode: Int? = null)
 
-class WorkspaceTools(private val root: File, private val termux: TermuxShell? = null) {
+class WorkspaceTools(private val root: File, private val termux: TermuxShell? = null, private val sharedFolder: SharedFolderStorage? = null) {
     val hasTermuxShell: Boolean get() = termux != null
     init { if (!root.exists()) root.mkdirs(); require(root.isDirectory) { "Workspace is not a directory" } }
 
@@ -23,9 +23,13 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
                 emit(ToolEvent(agent, "LIST", relative(dir), output)); output
             }
             "read_file" -> {
-                val file = resolve(request.getString("path"))
-                require(file.isFile && file.length() <= 512_000) { "File missing or exceeds 512 KB read limit" }
-                file.readText().also { emit(ToolEvent(agent, "READ", relative(file), "Read ${file.length()} bytes")) }
+                val path = request.getString("path")
+                if (sharedFolder != null) sharedFolder.read(path).also { emit(ToolEvent(agent, "READ", path, "Read ${it.length} characters")) }
+                else {
+                    val file = resolve(path)
+                    require(file.isFile && file.length() <= 512_000) { "File missing or exceeds 512 KB read limit" }
+                    file.readText().also { emit(ToolEvent(agent, "READ", relative(file), "Read ${file.length()} bytes")) }
+                }
             }
             "write_file" -> {
                 val file = resolve(request.getString("path"))
