@@ -18,6 +18,7 @@ import com.kyrox.agent.ai.Workforce
 import com.kyrox.agent.security.KeyVault
 import com.kyrox.agent.runtime.WorkspaceTools
 import com.kyrox.agent.runtime.ToolEvent
+import com.kyrox.agent.runtime.TermuxShell
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
