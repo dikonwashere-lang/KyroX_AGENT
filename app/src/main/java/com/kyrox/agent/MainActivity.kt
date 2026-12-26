@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
   activityLog=t(summary(),12f,muted); val log=card(); put(log,activityLog); content.addView(log,p(bottom=dp(10)))
   result=t("Workspace ready. Start a mission to see the Supervisor plan, specialist reports and final review.",13f,white)
   val out=card(); put(out,result); content.addView(out)
-  content.addView(t(if(linuxRuntime().isInstalled()) "KYROX LINUX READY · Agents run commands inside the app-owned Ubuntu environment." else "KYROX LINUX NOT INSTALLED · Install the built-in Ubuntu environment from Terminal. No Termux app is required.",10f,muted).apply { setPadding(0,dp(14),0,0) })
+  content.addView(t(if(linuxRuntime().isInstalled()) "KYROX LINUX READY · Agents run commands inside the app-owned Ubuntu environment." else "KYROX LINUX NOT INSTALLED · Install the built-in Ubuntu environment from Terminal. No external terminal app is required.",10f,muted).apply { setPadding(0,dp(14),0,0) })
  }
  private fun agentsScreen() {
   section("FIVE AGENTS · ONE MODEL","The workforce")
@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
   section("PHONE WORKSPACE","Files shared with your agents")
   val storage=sharedFolder()
   val connected=storage!=null
-  content.addView(t(if(connected) "Connected folder · Agents can read and edit these files directly. Termux commands use the matching ~/storage/shared/KyroX directory." else "Connect your Android Internal storage/KyroX folder. Once connected, the Files tab and agent file tools use that same folder.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
+  content.addView(t(if(connected) "Connected folder · Agent file tools can read and edit files here. Shell commands run in the private /workspace project folder." else "Connect your Android Internal storage/KyroX folder. Once connected, the Files tab and agent file tools use that same folder.",12f,muted).apply { setPadding(0,0,0,dp(10)) })
   content.addView(btn(if(connected) "CHANGE SHARED PHONE FOLDER" else "＋  CONNECT PHONE FOLDER",true) { folderPicker.launch(null) },p(bottom=dp(12)))
   if(storage!=null) {
    if(filesPath!=".") content.addView(btn("←  PARENT FOLDER",false) { filesPath=filesPath.substringBeforeLast('/',""); if(filesPath.isBlank()) filesPath="."; screen("Files") },p(bottom=dp(10)))
@@ -138,7 +138,7 @@ class MainActivity : AppCompatActivity() {
     put(c,row); content.addView(c,p(bottom=dp(7)))
    }
   } else {
-   content.addView(t("After connecting the folder, your agents will use it for list_files, read_file and write_file. The Termux shell will use the matching shared folder for commands.",12f,muted))
+   content.addView(t("After connecting the folder, agent file tools can list, read and write the selected phone folder. Linux shell commands currently use the separate app-private /workspace folder.",12f,muted))
    val local=File(filesDir,"kyrox-workspace")
    local.walkTopDown().filter { it.isFile }.take(50).forEach { file ->
     content.addView(t(file.relativeTo(local).path,12f,white),p(bottom=dp(5)))
