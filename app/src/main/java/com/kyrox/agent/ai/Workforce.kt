@@ -15,7 +15,7 @@ class Workforce(private val client:OpenRouterClient) {
  private val specialistRoles=listOf("implementation","backend","ux","quality")
  suspend fun execute(task:String,keyFor:(String)->Pair<Int,String>,modelFor:(String)->String,tools:WorkspaceTools,progress:(String)->Unit,onToolEvent:(ToolEvent)->Unit):String=coroutineScope {
   val supervisor=keyFor("supervisor")
-  val sharedModel=modelFor("supervisor").ifBlank { "openrouter/free" }
+  val sharedModel=modelFor("supervisor").ifBlank { "nvidia/nemotron-3-super-120b-a12b:free" }
   progress("Supervisor: planning with shared model $sharedModel")
   val plan=withContext(Dispatchers.IO) { client.chat(supervisor.second,sharedModel,listOf(ChatMessage("system","You are KyroX Supervisor. Plan a real software task and define four specialist work packages: implementation, backend, ux and quality. Be honest about what can be executed."),ChatMessage("user",task)),2500) }
   val jobs=specialistRoles.map { role -> async {
