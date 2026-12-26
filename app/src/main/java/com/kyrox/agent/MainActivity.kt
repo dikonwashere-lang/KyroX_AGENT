@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var model: EditText
     private lateinit var runButton: MaterialButton
     private val green = 0xFF75E063.toInt()
-    private val background = 0xFF0B120E.toInt()
+    private val rootBackgroundColor = 0xFF0B120E.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(22, 26, 22, 18)
-            setBackgroundColor(background)
+            setBackgroundColor(rootBackgroundColor)
         }
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
