@@ -68,6 +68,7 @@ class WorkspaceTools(private val root: File, private val termux: TermuxShell? = 
     }
 
     private fun runCommand(agent: String, line: String, emit: (ToolEvent) -> Unit): String {
+        require(sharedFolder == null || termux != null) { "Enable the Termux shell to run commands inside the connected phone folder" }
         if (termux != null) return termux.execute(agent, line, emit)
         val args = splitArgs(line)
         require(args.isNotEmpty()) { "Empty command" }
