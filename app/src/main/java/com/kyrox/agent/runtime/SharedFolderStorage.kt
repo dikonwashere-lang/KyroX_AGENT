@@ -44,9 +44,9 @@ class SharedFolderStorage(context:Context,treeUri:Uri) {
         val file=existing ?: parent.createFile(mime(name),name)
             ?: throw IllegalStateException("Cannot create file $name")
         require(!file.isDirectory) { "Path points to a directory" }
-        resolver.openOutputStream(file.uri,"wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
+        resolver.openOutputStream(file.uri,"rwt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
             ?: throw IllegalStateException("Unable to write $path")
-        return "Saved $path (1 characters)"
+        return "Saved $path (${content.length} characters)"
     }
 
     private fun resolve(path:String):DocumentFile {
