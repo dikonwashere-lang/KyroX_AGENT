@@ -30,14 +30,10 @@ class WorkspaceTools(private val root: File) {
                 val data = request.getString("content")
                 require(data.toByteArray().size <= 512_000) { "File exceeds 512 KB write limit" }
                 file.parentFile?.mkdirs(); file.writeText(data)
+                val diff = buildDiff(before, data)
                 emit(ToolEvent(agent, if (before.isEmpty()) "CREATE" else "EDIT", relative(file),
-                    "Saved ${data.length} characters; previous version ${before.length} characters"))
+                    "Saved ${data.length} characters; previous version ${before.length} characters\n$diff"))
                 "Saved ${relative(file)}"
-            }
-            "delete_file" -> {
-                val file = resolve(request.getString("path"))
-                require(file.isFile && file.delete()) { "Could not delete file" }
-                emit(ToolEvent(agent, "DELETE", relative(file), "Deleted file")); "Deleted ${relative(file)}"
             }
             "run_command" -> runCommand(agent, request.getString("command"), emit)
             else -> throw IllegalArgumentException("Unsupported tool: ${request.optString("tool")}")
@@ -66,6 +62,14 @@ class WorkspaceTools(private val root: File) {
         val code = process.exitValue()
         emit(ToolEvent(agent, "COMMAND", line, output.ifBlank { "(no output)" }, code))
         "exit_code=$code, duration_ms=${System.currentTimeMillis() - started}\n$output"
+    }
+
+    private fun buildDiff(before: String, after: String): String {
+        val oldLines = before.lines()
+        val newLines = after.lines()
+        val removed = oldLines.filter { it.isNotBlank() && it !in newLines }.take(30).map { "- $it" }
+        val added = newLines.filter { it.isNotBlank() && it !in oldLines }.take(30).map { "+ $it" }
+        return (removed + added).joinToString("\n").ifBlank { "No line-level difference detected." }
     }
 
     private fun splitArgs(value: String): List<String> {
