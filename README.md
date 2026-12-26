@@ -67,3 +67,20 @@ Keys are encrypted at rest using AES-GCM and an Android Keystore-managed key. Ne
 ## Download the app
 
 Open the repository's [Releases](https://github.com/dikonwashere-lang/KyroX_AGENT/releases) page and download **KyroX_AGENT-debug.apk** from the latest successful release. Pull-request builds do not publish releases; only successful builds from pushes to `main` do. The release also includes the exact source ZIP and SHA-256 checksum file for reproducibility.
+
+
+## Phone storage and Termux integration
+
+KyroX can operate on a folder explicitly granted through Android's Storage Access Framework. To make the Files tab, agent file tools, and Termux shell work on the same project:
+
+1. Install the official Termux app and open it once.
+2. In Termux, run `termux-setup-storage` and approve Android's storage permission.
+3. Run `mkdir -p ~/storage/shared/KyroX`.
+4. In KyroX, open **Files → Connect phone folder** and select **Internal storage/KyroX**.
+5. Open **Terminal**, enable the Termux shell, and follow the one-time RUN_COMMAND permission instructions. In Termux's `~/.termux/termux.properties`, set `allow-external-apps = true`, then restart Termux.
+
+When connected, KyroX file tools use the selected folder through Android's document provider, while shell commands execute as the normal Termux user in `~/storage/shared/KyroX`. Select that exact folder to keep both views synchronized. KyroX does not gain Android root, access to other apps' private data, or permission to bypass Android storage controls. Termux packages and commands are available subject to Termux's own app permissions and Android restrictions.
+
+## Agent web search
+
+All five agents can call the built-in `web_search` tool. It uses DuckDuckGo's HTML search endpoint and returns result titles, URLs, and snippets without requiring a separate search API key. Search availability and result quality depend on the provider and network; results are not equivalent to opening and verifying every source page.
