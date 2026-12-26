@@ -34,7 +34,7 @@ class TermuxShell(private val context:Context) {
         val future=TermuxResultReceiver.register(id)
         val intent=Intent("com.termux.RUN_COMMAND").apply {
             setClassName("com.termux","com.termux.app.RunCommandService")
-            putExtra("com.termux.RUN_COMMAND_PATH","$PREFIX/bin/bash")
+            putExtra("com.termux.RUN_COMMAND_PATH","\$PREFIX/bin/bash")
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS",arrayOf("-lc","mkdir -p \"\$HOME/kyrox-workspace\" && cd \"\$HOME/kyrox-workspace\" && $command"))
             putExtra("com.termux.RUN_COMMAND_WORKDIR","~/")
             putExtra("com.termux.RUN_COMMAND_BACKGROUND",true)
